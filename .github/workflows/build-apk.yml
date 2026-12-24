@@ -16,19 +16,24 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses & install API 37
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Prepare debug keystore
         env:
@@ -39,7 +44,7 @@ jobs:
             printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '[:space:]' | base64 --decode > debug.keystore
           elif [ -f "debug.keystore.base64" ]; then
             echo "Restoring debug.keystore from repository debug.keystore.base64..."
-            base64 --decode debug.keystore.base64 > debug.keystore
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
           elif [ ! -f "debug.keystore" ]; then
             echo "No keystore found; generating a fresh debug.keystore for this build..."
             keytool -genkeypair -v \
@@ -53,7 +58,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print $2; exit}')
+          SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk '/SHA-?1:/{print $2; exit}')
           echo "### DueBook APK Signing Info" >> "$GITHUB_STEP_SUMMARY"
           echo "- **SHA-1 Fingerprint:** \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
           echo "If Google Sign-In fails on device, register this SHA-1 in your Firebase Console Android app settings." >> "$GITHUB_STEP_SUMMARY"
