@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.model.BDT_SYMBOL
 import com.example.model.EntryType
 import com.example.model.Ledger
 import com.example.model.LedgerEntry
@@ -12,7 +13,7 @@ import kotlin.math.abs
 
 object Formatters {
 
-    fun formatAmount(amount: Double, currency: String, showSign: Boolean = false): String {
+    fun formatAmount(amount: Double, showSign: Boolean = false): String {
         val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
             val isWhole = abs(amount - amount.toLong()) < 0.005
             minimumFractionDigits = if (isWhole) 0 else 2
@@ -24,7 +25,7 @@ object Formatters {
             showSign && amount > 0.004 -> "+"
             else -> ""
         }
-        return "$sign$currency $formatted"
+        return "$sign$BDT_SYMBOL $formatted"
     }
 
     fun formatNumberPlain(amount: Double): String {
@@ -56,6 +57,13 @@ object Formatters {
         return SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(millis))
     }
 
+    fun formatRelativeSync(millis: Long): String {
+        if (millis <= 0L) return "Not synced yet"
+        val timeFmt = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
+        val dateLbl = formatDateLabel(millis)
+        return "$dateLbl at $timeFmt"
+    }
+
     private fun isSameDay(a: Calendar, b: Calendar): Boolean =
         a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
             a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
@@ -67,20 +75,22 @@ object Formatters {
 
     fun buildShareSummary(ledger: Ledger, entries: List<LedgerEntry>): String {
         val sb = StringBuilder()
-        val currency = ledger.currency
         sb.appendLine("DueBook Summary: ${ledger.name}")
         sb.appendLine("Category: ${ledger.categoryEnum.label}")
         if (!ledger.phone.isNullOrBlank()) {
             sb.appendLine("Phone: ${ledger.phone}")
         }
+        if (!ledger.address.isNullOrBlank()) {
+            sb.appendLine("Address: ${ledger.address}")
+        }
         sb.appendLine("------------------------")
-        sb.appendLine("Previous Due: ${formatAmount(ledger.openingDue, currency)}")
-        sb.appendLine("Due Added: ${formatAmount(ledger.totalDueAdded, currency)}")
-        sb.appendLine("Total Paid: ${formatAmount(ledger.totalPaid, currency)}")
+        sb.appendLine("Previous Due: ${formatAmount(ledger.openingDue)}")
+        sb.appendLine("Due Added: ${formatAmount(ledger.totalDueAdded)}")
+        sb.appendLine("Total Paid: ${formatAmount(ledger.totalPaid)}")
         val balanceLabel = when {
-            ledger.currentBalance > 0.004 -> "Current Due: ${formatAmount(ledger.currentBalance, currency)}"
-            ledger.currentBalance < -0.004 -> "Advance Balance: ${formatAmount(abs(ledger.currentBalance), currency)}"
-            else -> "Status: Settled (${formatAmount(0.0, currency)})"
+            ledger.currentBalance > 0.004 -> "Current Due: ${formatAmount(ledger.currentBalance)}"
+            ledger.currentBalance < -0.004 -> "Advance Balance: ${formatAmount(abs(ledger.currentBalance))}"
+            else -> "Status: Settled (${formatAmount(0.0)})"
         }
         sb.appendLine(balanceLabel)
 
@@ -92,7 +102,7 @@ object Formatters {
                 val dateStr = formatFullDate(entry.entryDateMillis)
                 val prefix = if (entry.entryTypeEnum == EntryType.DUE) "+ Due" else "- Paid"
                 val detail = entry.note?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-                sb.appendLine("$dateStr | $prefix ${formatAmount(entry.amount, currency)}$detail")
+                sb.appendLine("$dateStr | $prefix ${formatAmount(entry.amount)}$detail")
             }
         }
         sb.appendLine("------------------------")

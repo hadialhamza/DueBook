@@ -55,6 +55,7 @@ service cloud.firestore {
              isValidCategory(data.category) &&
              isValidCurrency(data.currency) &&
              (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 120)) &&
              (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
              data.openingDue is number && data.openingDue >= 0 && data.openingDue <= 100000000 &&
              data.totalDueAdded is number && data.totalDueAdded >= 0 && data.totalDueAdded <= 1000000000 &&
@@ -111,7 +112,7 @@ service cloud.firestore {
                          ]) &&
                          incoming().keys().hasOnly([
                            'userId', 'name', 'category', 'currency',
-                           'phone', 'note',
+                           'phone', 'address', 'note',
                            'openingDue', 'totalDueAdded', 'totalPaid',
                            'createdAt', 'updatedAt'
                          ]) &&
@@ -123,7 +124,7 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'name', 'category', 'currency', 'phone', 'note',
+                           'name', 'category', 'currency', 'phone', 'address', 'note',
                            'openingDue', 'totalDueAdded', 'totalPaid', 'updatedAt'
                          ]);
 

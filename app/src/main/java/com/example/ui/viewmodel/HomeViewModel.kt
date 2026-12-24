@@ -1,17 +1,14 @@
 package com.example.ui.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.DueBookRepository
-import com.example.model.DEFAULT_CURRENCY
 import com.example.model.Ledger
 import com.example.model.LedgerCategory
 import com.example.model.LedgerFilter
+import com.example.model.SyncState
 import com.example.model.UiState
-import com.example.model.UserSettings
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
+import com.example.model.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +19,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    private val repository: DueBookRepository,
-    private val currentUserId: String
+    private val repository: DueBookRepository
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _isSearchExpanded = MutableStateFlow(false)
+    val isSearchExpanded: StateFlow<Boolean> = _isSearchExpanded.asStateFlow()
 
     private val _selectedFilter = MutableStateFlow(LedgerFilter.ALL)
     val selectedFilter: StateFlow<LedgerFilter> = _selectedFilter.asStateFlow()
@@ -38,37 +37,32 @@ class HomeViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    val userSettings: StateFlow<UserSettings> = repository.observeUserSettings(currentUserId)
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            Log.w(TAG, "Error observing user settings", firestoreError ?: error)
-            emit(UserSettings(userId = currentUserId, defaultCurrency = DEFAULT_CURRENCY))
-        }
+    val syncState: StateFlow<SyncState> = repository.syncState
+
+    val profile: StateFlow<UserProfile> = repository.observeProfile()
+        .catch { emit(UserProfile()) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = UserSettings(userId = currentUserId, defaultCurrency = DEFAULT_CURRENCY)
+            initialValue = UserProfile()
         )
 
-    val ledgersState: StateFlow<UiState<List<Ledger>>> = repository.observeLedgers(currentUserId)
+    val ledgersState: StateFlow<UiState<List<Ledger>>> = repository.observeLedgers()
         .map<List<Ledger>, UiState<List<Ledger>>> { UiState.Success(it) }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing ledgers", rootError)
-            emit(UiState.Error(rootError.localizedMessage ?: "Failed to load your ledgers."))
+            emit(UiState.Error(error.localizedMessage ?: "Failed to load accounts."))
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = UiState.Loading
         )
+
+    fun toggleSearchExpanded() {
+        val next = !_isSearchExpanded.value
+        _isSearchExpanded.value = next
+        if (!next) _searchQuery.value = ""
+    }
 
     fun onSearchQueryChanged(value: String) {
         _searchQuery.value = value
@@ -82,36 +76,23 @@ class HomeViewModel(
         _message.value = null
     }
 
-    fun updateDefaultCurrency(currency: String) {
-        viewModelScope.launch {
-            _isSaving.value = true
-            val result = repository.updateDefaultCurrency(currentUserId, currency)
-            _isSaving.value = false
-            result.fold(
-                onSuccess = { _message.value = "Default currency updated to $currency" },
-                onFailure = { e -> _message.value = e.localizedMessage ?: "Could not update currency." }
-            )
-        }
-    }
-
     fun createLedger(
         name: String,
         category: LedgerCategory,
-        currency: String,
         openingDue: Double,
         phone: String?,
+        address: String?,
         note: String?,
         onCreated: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
             _isSaving.value = true
             val result = repository.createLedger(
-                userId = currentUserId,
                 name = name,
                 category = category,
-                currency = currency,
                 openingDue = openingDue,
                 phone = phone,
+                address = address,
                 note = note
             )
             _isSaving.value = false
@@ -128,7 +109,6 @@ class HomeViewModel(
     }
 
     private companion object {
-        const val TAG = "HomeVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }

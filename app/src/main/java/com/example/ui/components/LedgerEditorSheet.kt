@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -41,9 +41,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.DueBookRepository
+import com.example.model.BDT_SYMBOL
 import com.example.model.Ledger
 import com.example.model.LedgerCategory
-import com.example.model.SUPPORTED_CURRENCIES
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.ExpressionEvaluator
 import com.example.util.Formatters
@@ -51,16 +51,15 @@ import com.example.util.Formatters
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerEditorSheet(
-    defaultCurrency: String,
     editingLedger: Ledger? = null,
     isSaving: Boolean,
     onDismiss: () -> Unit,
     onSave: (
         name: String,
         category: LedgerCategory,
-        currency: String,
         openingDue: Double,
         phone: String?,
+        address: String?,
         note: String?
     ) -> Unit
 ) {
@@ -68,13 +67,13 @@ fun LedgerEditorSheet(
 
     var name by remember { mutableStateOf(editingLedger?.name.orEmpty()) }
     var category by remember { mutableStateOf(editingLedger?.categoryEnum ?: LedgerCategory.SHOP) }
-    var currency by remember { mutableStateOf(editingLedger?.currency ?: defaultCurrency) }
     var openingDueInput by remember {
         mutableStateOf(
             editingLedger?.openingDue?.takeIf { it > 0.0 }?.let { Formatters.formatNumberPlain(it) }.orEmpty()
         )
     }
     var phone by remember { mutableStateOf(editingLedger?.phone.orEmpty()) }
+    var address by remember { mutableStateOf(editingLedger?.address.orEmpty()) }
     var note by remember { mutableStateOf(editingLedger?.note.orEmpty()) }
 
     val evalOpening = remember(openingDueInput) { ExpressionEvaluator.evaluate(openingDueInput) }
@@ -97,8 +96,8 @@ fun LedgerEditorSheet(
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = if (editingLedger == null) "New Ledger Account" else "Edit Ledger Account",
@@ -113,13 +112,12 @@ fun LedgerEditorSheet(
                 placeholder = { Text("e.g. Corner Grocery, Rahim Bhai") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("ledger_name_input")
             )
 
-            // Category chips
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Category",
@@ -150,47 +148,6 @@ fun LedgerEditorSheet(
                 }
             }
 
-            // Currency selector
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Currency",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SUPPORTED_CURRENCIES.forEach { (symbol, label) ->
-                        val selected = currency == symbol
-                        Surface(
-                            onClick = { currency = symbol },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Previous due with live calculator support
             OutlinedTextField(
                 value = openingDueInput,
                 onValueChange = { next ->
@@ -200,7 +157,7 @@ fun LedgerEditorSheet(
                         openingDueInput = next
                     }
                 },
-                label = { Text("Previous due (optional)") },
+                label = { Text("Previous due ($BDT_SYMBOL, optional)") },
                 placeholder = { Text("0 or e.g. 250 + 180") },
                 supportingText = {
                     when {
@@ -208,7 +165,7 @@ fun LedgerEditorSheet(
                             Text(evalOpening.error, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && evalOpening.hasOperators && openingValue != null ->
                             Text(
-                                "= ${Formatters.formatAmount(openingValue, currency)}",
+                                "= ${Formatters.formatAmount(openingValue)}",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -218,7 +175,7 @@ fun LedgerEditorSheet(
                 isError = openingDueInput.isNotBlank() && !isOpeningValid,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("ledger_opening_due_input")
@@ -229,12 +186,31 @@ fun LedgerEditorSheet(
                 onValueChange = { if (it.length <= DueBookRepository.MAX_PHONE_LENGTH) phone = it },
                 label = { Text("Phone number (optional)") },
                 placeholder = { Text("For quick contact reference") },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("ledger_phone_input")
+            )
+
+            OutlinedTextField(
+                value = address,
+                onValueChange = { if (it.length <= DueBookRepository.MAX_ADDRESS_LENGTH) address = it },
+                label = { Text("Address (optional)") },
+                placeholder = { Text("e.g. House 12, Market Road") },
+                leadingIcon = {
+                    Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ledger_address_input")
             )
 
             OutlinedTextField(
@@ -244,13 +220,13 @@ fun LedgerEditorSheet(
                 placeholder = { Text("e.g. Monthly groceries, settles on 1st") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("ledger_note_input")
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Button(
                 onClick = {
@@ -258,29 +234,29 @@ fun LedgerEditorSheet(
                     onSave(
                         name.trim(),
                         category,
-                        currency,
                         safeOpening,
                         phone.trim().ifEmpty { null },
+                        address.trim().ifEmpty { null },
                         note.trim().ifEmpty { null }
                     )
                 },
                 enabled = isNameValid && isOpeningValid && !isSaving,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(48.dp)
                     .testTag("save_ledger_button")
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 } else {
                     Text(
                         text = if (editingLedger == null) "Create Account" else "Save Changes",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }

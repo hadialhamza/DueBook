@@ -49,6 +49,10 @@
           "type": "string",
           "description": "Optional phone number (up to 25 chars)."
         },
+        "address": {
+          "type": "string",
+          "description": "Optional shop or person address (up to 120 chars)."
+        },
         "note": {
           "type": "string",
           "description": "Optional account note (up to 200 chars)."

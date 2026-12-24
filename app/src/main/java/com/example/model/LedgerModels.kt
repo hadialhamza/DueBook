@@ -6,15 +6,7 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
-val SUPPORTED_CURRENCIES: List<Pair<String, String>> = listOf(
-    "৳" to "BDT (৳)",
-    "$" to "USD ($)",
-    "₹" to "INR (₹)",
-    "€" to "EUR (€)",
-    "£" to "GBP (£)"
-)
-
-const val DEFAULT_CURRENCY = "৳"
+const val BDT_SYMBOL = "৳"
 
 enum class LedgerCategory(val label: String) {
     SHOP("Shop"),
@@ -42,8 +34,8 @@ enum class EntryType(val label: String) {
 
 enum class LedgerFilter(val label: String) {
     ALL("All"),
-    HAS_DUE("Has Due"),
-    SETTLED("Settled")
+    HAS_DUE("Due"),
+    SETTLED("Paid")
 }
 
 enum class EntryFilter(val label: String) {
@@ -52,31 +44,52 @@ enum class EntryFilter(val label: String) {
     PAYMENT("Payments")
 }
 
-@Keep
-@IgnoreExtraProperties
-data class UserSettings(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val defaultCurrency: String = DEFAULT_CURRENCY,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark");
+
+    companion object {
+        fun fromRaw(raw: String?): ThemeMode =
+            entries.firstOrNull { it.name == raw } ?: SYSTEM
+    }
+}
+
+enum class SortOrder(val label: String) {
+    HIGHEST_DUE("Highest Due"),
+    RECENT("Recently Updated"),
+    NAME_ASC("Name A–Z");
+
+    companion object {
+        fun fromRaw(raw: String?): SortOrder =
+            entries.firstOrNull { it.name == raw } ?: HIGHEST_DUE
+    }
+}
+
+data class UserProfile(
+    val displayName: String = "",
+    val bio: String = "",
+    val customAvatarPath: String? = null,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val sortOrder: SortOrder = SortOrder.HIGHEST_DUE,
+    val compactCards: Boolean = false,
+    val lastSyncedMillis: Long = 0L
 )
 
-@Keep
-@IgnoreExtraProperties
 data class Ledger(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "",
     val name: String = "",
     val category: String = LedgerCategory.SHOP.name,
     val phone: String? = null,
+    val address: String? = null,
     val note: String? = null,
-    val currency: String = DEFAULT_CURRENCY,
+    val currency: String = BDT_SYMBOL,
     val openingDue: Double = 0.0,
     val totalDueAdded: Double = 0.0,
     val totalPaid: Double = 0.0,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L,
+    val isPendingSync: Boolean = false
 ) {
     val categoryEnum: LedgerCategory
         get() = LedgerCategory.fromRaw(category)
@@ -85,9 +98,43 @@ data class Ledger(
         get() = openingDue + totalDueAdded - totalPaid
 }
 
+data class LedgerEntry(
+    val id: String = "",
+    val ledgerId: String = "",
+    val type: String = EntryType.DUE.name,
+    val amount: Double = 0.0,
+    val expression: String? = null,
+    val note: String? = null,
+    val entryDateMillis: Long = 0L,
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L,
+    val isPendingSync: Boolean = false
+) {
+    val entryTypeEnum: EntryType
+        get() = EntryType.fromRaw(type)
+}
+
 @Keep
 @IgnoreExtraProperties
-data class LedgerEntry(
+data class RemoteLedger(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val name: String = "",
+    val category: String = LedgerCategory.SHOP.name,
+    val phone: String? = null,
+    val address: String? = null,
+    val note: String? = null,
+    val currency: String = BDT_SYMBOL,
+    val openingDue: Double = 0.0,
+    val totalDueAdded: Double = 0.0,
+    val totalPaid: Double = 0.0,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class RemoteLedgerEntry(
     @DocumentId val id: String = "",
     val userId: String = "",
     val ledgerId: String = "",
@@ -98,9 +145,13 @@ data class LedgerEntry(
     val entryDateMillis: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
-) {
-    val entryTypeEnum: EntryType
-        get() = EntryType.fromRaw(type)
+)
+
+sealed interface SyncState {
+    data object Idle : SyncState
+    data object Syncing : SyncState
+    data class Success(val syncedAtMillis: Long) : SyncState
+    data class Error(val message: String) : SyncState
 }
 
 sealed interface UiState<out T> {

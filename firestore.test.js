@@ -133,6 +133,7 @@ test("Owner can create, list, update, and delete ledgers with Kotlin-aligned pay
       category: "SHOP",
       currency: "৳",
       phone: "01711000000",
+      address: "House 12, Road 5, Dhanmondi",
       note: "Monthly kitchen items",
       openingDue: 250.5,
       totalDueAdded: 0,

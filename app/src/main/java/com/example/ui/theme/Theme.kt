@@ -18,23 +18,27 @@ data class SemanticFinanceColors(
     val dueText: Color,
     val dueContainer: Color,
     val onDueContainer: Color,
+    val dueActionBg: Color,
     val paidText: Color,
     val paidContainer: Color,
     val onPaidContainer: Color,
+    val paidActionBg: Color,
     val heroStart: Color,
     val heroEnd: Color,
     val hairline: Color
 )
 
 private val LightFinanceColors = SemanticFinanceColors(
-    dueText = DueTerracotta,
+    dueText = DueRose,
     dueContainer = DueContainer,
     onDueContainer = OnDueContainer,
-    paidText = PaidSage,
+    dueActionBg = DueRose,
+    paidText = PaidEmerald,
     paidContainer = PaidContainer,
     onPaidContainer = OnPaidContainer,
-    heroStart = EmeraldPrimary,
-    heroEnd = EmeraldPrimaryDark,
+    paidActionBg = PaidEmerald,
+    heroStart = IndigoPrimary,
+    heroEnd = SkySecondary,
     hairline = HairlineBorder
 )
 
@@ -42,38 +46,43 @@ private val DarkFinanceColors = SemanticFinanceColors(
     dueText = DarkDue,
     dueContainer = DarkDueContainer,
     onDueContainer = DarkDue,
+    dueActionBg = DueRose,
     paidText = DarkPaid,
     paidContainer = DarkPaidContainer,
     onPaidContainer = DarkPaid,
-    heroStart = Color(0xFF14594B),
-    heroEnd = Color(0xFF0C362D),
+    paidActionBg = PaidEmerald,
+    heroStart = Color(0xFF2843B8),
+    heroEnd = Color(0xFF0E6896),
     hairline = DarkOutline
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldPrimary,
+    primary = IndigoPrimary,
     onPrimary = Color.White,
-    primaryContainer = EmeraldContainer,
-    onPrimaryContainer = OnEmeraldContainer,
-    secondary = GoldAccent,
+    primaryContainer = IndigoContainer,
+    onPrimaryContainer = OnIndigoContainer,
+    secondary = SkySecondary,
     onSecondary = Color.White,
-    secondaryContainer = GoldContainer,
-    onSecondaryContainer = Color(0xFF6B3C03),
-    tertiary = DueTerracotta,
+    secondaryContainer = SkySecondaryContainer,
+    onSecondaryContainer = OnSkySecondaryContainer,
+    tertiary = DueRose,
     onTertiary = Color.White,
     tertiaryContainer = DueContainer,
     onTertiaryContainer = OnDueContainer,
-    background = WarmCream,
+    background = AlabasterBg,
     onBackground = InkPrimary,
     surface = CardWhite,
     onSurface = InkPrimary,
-    surfaceVariant = SoftPaper,
+    surfaceVariant = SoftSlate,
     onSurfaceVariant = InkSecondary,
     outline = HairlineBorder,
-    outlineVariant = Color(0xFFECE9E2),
-    error = Color(0xFFBA1A1A),
+    outlineVariant = Color(0xFFE9ECF4),
+    inverseSurface = LightSnackbarBg,
+    inverseOnSurface = LightSnackbarText,
+    inversePrimary = DarkPrimary,
+    error = DueRose,
     onError = Color.White
 )
 
@@ -82,12 +91,12 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = DarkOnPrimary,
     primaryContainer = DarkPrimaryContainer,
     onPrimaryContainer = DarkOnPrimaryContainer,
-    secondary = Color(0xFFF3B75E),
-    onSecondary = Color(0xFF422800),
-    secondaryContainer = Color(0xFF5D3A03),
-    onSecondaryContainer = Color(0xFFFFDFB0),
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
     tertiary = DarkDue,
-    onTertiary = Color(0xFF4A1805),
+    onTertiary = Color(0xFF4C0519),
     tertiaryContainer = DarkDueContainer,
     onTertiaryContainer = DarkDue,
     background = DarkBackground,
@@ -97,7 +106,10 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceElevated,
     onSurfaceVariant = DarkInkSecondary,
     outline = DarkOutline,
-    outlineVariant = Color(0xFF23302C),
+    outlineVariant = Color(0xFF232C44),
+    inverseSurface = DarkSnackbarBg,
+    inverseOnSurface = DarkSnackbarText,
+    inversePrimary = DarkPrimary,
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )
@@ -105,8 +117,8 @@ private val DarkColorScheme = darkColorScheme(
 val DueBookShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 @Composable

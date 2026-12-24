@@ -27,15 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,7 +54,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,6 +85,7 @@ import com.example.model.Ledger
 import com.example.model.LedgerEntry
 import com.example.model.UiState
 import com.example.ui.components.CalculatorAmountSheet
+import com.example.ui.components.DueBookSnackbarHost
 import com.example.ui.components.LedgerEditorSheet
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalFinanceColors
@@ -124,7 +128,7 @@ fun LedgerDetailScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -249,13 +253,13 @@ fun LedgerDetailScreen(
                             Button(
                                 onClick = { activeEntryType = EntryType.DUE },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = finance.dueText,
+                                    containerColor = finance.dueActionBg,
                                     contentColor = Color.White
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .height(48.dp)
                                     .testTag("add_due_button")
                             ) {
                                 Icon(
@@ -266,7 +270,7 @@ fun LedgerDetailScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.add_due),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -274,13 +278,13 @@ fun LedgerDetailScreen(
                             Button(
                                 onClick = { activeEntryType = EntryType.PAYMENT },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = finance.paidText,
+                                    containerColor = finance.paidActionBg,
                                     contentColor = Color.White
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .height(48.dp)
                                     .testTag("record_payment_button")
                             ) {
                                 Icon(
@@ -391,13 +395,26 @@ fun LedgerDetailScreen(
                                             EntryFilter.DUE -> allEntries.count { it.entryTypeEnum == EntryType.DUE }
                                             EntryFilter.PAYMENT -> allEntries.count { it.entryTypeEnum == EntryType.PAYMENT }
                                         }
+                                        val filterIcon = when (filter) {
+                                            EntryFilter.ALL -> Icons.Rounded.ViewList
+                                            EntryFilter.DUE -> Icons.Rounded.AddCircleOutline
+                                            EntryFilter.PAYMENT -> Icons.Rounded.CheckCircleOutline
+                                        }
                                         FilterChip(
                                             selected = selectedFilter == filter,
                                             onClick = { viewModel.onFilterSelected(filter) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = filterIcon,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            },
                                             label = { Text("${filter.label} ($count)") },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                                             ),
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         )
@@ -487,7 +504,6 @@ fun LedgerDetailScreen(
                                             ) { entry ->
                                                 EntryRowCard(
                                                     entry = entry,
-                                                    currency = ledger.currency,
                                                     onClick = { editingEntry = entry }
                                                 )
                                             }
@@ -504,7 +520,7 @@ fun LedgerDetailScreen(
 
     if (currentLedger != null && activeEntryType != null) {
         CalculatorAmountSheet(
-            currency = currentLedger.currency,
+            currentDueBalance = currentLedger.currentBalance,
             initialType = activeEntryType!!,
             isSaving = isSaving,
             onDismiss = { activeEntryType = null },
@@ -524,7 +540,7 @@ fun LedgerDetailScreen(
     if (currentLedger != null && editingEntry != null) {
         val target = editingEntry!!
         CalculatorAmountSheet(
-            currency = currentLedger.currency,
+            currentDueBalance = currentLedger.currentBalance,
             initialType = target.entryTypeEnum,
             editingEntry = target,
             isSaving = isSaving,
@@ -551,17 +567,16 @@ fun LedgerDetailScreen(
 
     if (currentLedger != null && showEditLedgerSheet) {
         LedgerEditorSheet(
-            defaultCurrency = currentLedger.currency,
             editingLedger = currentLedger,
             isSaving = isSaving,
             onDismiss = { showEditLedgerSheet = false },
-            onSave = { name, category, currency, openingDue, phone, note ->
+            onSave = { name, category, openingDue, phone, address, note ->
                 viewModel.updateLedger(
                     name = name,
                     category = category,
-                    currency = currency,
                     openingDue = openingDue,
                     phone = phone,
+                    address = address,
                     note = note,
                     onComplete = { showEditLedgerSheet = false }
                 )
@@ -573,7 +588,7 @@ fun LedgerDetailScreen(
         AlertDialog(
             onDismissRequest = { if (!isSaving) showDeleteLedgerDialog = false },
             title = { Text("Delete \"${currentLedger.name}\"?") },
-            text = { Text("All entries inside this account will be permanently removed from your cloud ledger.") },
+            text = { Text("All entries inside this account will be permanently removed from your ledger.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -646,7 +661,7 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                             text = when {
                                 hasDue -> "Current Due"
                                 isAdvance -> "Advance Paid"
-                                else -> "All Settled"
+                                else -> "All Paid"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             color = balanceColor
@@ -658,7 +673,7 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                         )
                     }
                     Text(
-                        text = Formatters.formatAmount(abs(balance), ledger.currency),
+                        text = Formatters.formatAmount(abs(balance)),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
@@ -675,25 +690,25 @@ private fun AccountBreakdownCard(ledger: Ledger) {
             ) {
                 BreakdownStatColumn(
                     label = stringResource(R.string.opening_due),
-                    value = Formatters.formatAmount(ledger.openingDue, ledger.currency),
+                    value = Formatters.formatAmount(ledger.openingDue),
                     valueColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 BreakdownStatColumn(
                     label = stringResource(R.string.total_due_added),
-                    value = Formatters.formatAmount(ledger.totalDueAdded, ledger.currency),
+                    value = Formatters.formatAmount(ledger.totalDueAdded),
                     valueColor = finance.dueText,
                     modifier = Modifier.weight(1f)
                 )
                 BreakdownStatColumn(
                     label = stringResource(R.string.total_paid),
-                    value = Formatters.formatAmount(ledger.totalPaid, ledger.currency),
+                    value = Formatters.formatAmount(ledger.totalPaid),
                     valueColor = finance.paidText,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            if (!ledger.phone.isNullOrBlank() || !ledger.note.isNullOrBlank()) {
+            if (!ledger.phone.isNullOrBlank() || !ledger.address.isNullOrBlank() || !ledger.note.isNullOrBlank()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (!ledger.phone.isNullOrBlank()) {
@@ -709,6 +724,24 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                             )
                             Text(
                                 text = ledger.phone,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (!ledger.address.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = "Address",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = ledger.address,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -767,7 +800,6 @@ private fun BreakdownStatColumn(
 @Composable
 private fun EntryRowCard(
     entry: LedgerEntry,
-    currency: String,
     onClick: () -> Unit
 ) {
     val finance = LocalFinanceColors.current
@@ -848,7 +880,7 @@ private fun EntryRowCard(
             }
 
             Text(
-                text = (if (isDue) "+" else "−") + Formatters.formatAmount(entry.amount, currency),
+                text = (if (isDue) "+" else "−") + Formatters.formatAmount(entry.amount),
                 style = MoneyCardStyle,
                 color = accent,
                 maxLines = 1

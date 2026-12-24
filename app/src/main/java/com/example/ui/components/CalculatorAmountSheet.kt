@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -54,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DueBookRepository
+import com.example.model.BDT_SYMBOL
 import com.example.model.EntryType
 import com.example.model.LedgerEntry
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -71,7 +74,7 @@ import com.example.util.Formatters
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorAmountSheet(
-    currency: String,
+    currentDueBalance: Double,
     initialType: EntryType,
     editingEntry: LedgerEntry? = null,
     isSaving: Boolean,
@@ -106,6 +109,17 @@ fun CalculatorAmountSheet(
         evaluatedAmount <= DueBookRepository.MAX_SINGLE_AMOUNT
     val accentColor = if (entryType == EntryType.DUE) finance.dueText else finance.paidText
     val accentContainer = if (entryType == EntryType.DUE) finance.dueContainer else finance.paidContainer
+
+    // Paid All remaining due calculation (handles editing an existing payment accurately too)
+    val effectiveRemainingDue = remember(currentDueBalance, editingEntry) {
+        if (editingEntry != null && editingEntry.entryTypeEnum == EntryType.PAYMENT) {
+            currentDueBalance + editingEntry.amount
+        } else if (editingEntry != null && editingEntry.entryTypeEnum == EntryType.DUE) {
+            (currentDueBalance - editingEntry.amount).coerceAtLeast(0.0)
+        } else {
+            currentDueBalance.coerceAtLeast(0.0)
+        }
+    }
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMillis)
@@ -142,14 +156,13 @@ fun CalculatorAmountSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
         ) {
-            // Header row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (editingEntry != null) "Edit Entry" else if (entryType == EntryType.DUE) "Add Due Expense" else "Record Payment",
+                    text = if (editingEntry != null) "Edit Entry" else if (entryType == EntryType.DUE) "Add Due Expense" else "Add Payment",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -184,7 +197,7 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Type toggle segmented pills
             Row(
@@ -217,9 +230,60 @@ fun CalculatorAmountSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Paid All quick action when recording/editing a payment
+            AnimatedVisibility(visible = entryType == EntryType.PAYMENT && effectiveRemainingDue > 0.004) {
+                Surface(
+                    onClick = {
+                        amountInput = Formatters.formatNumberPlain(effectiveRemainingDue)
+                        if (noteInput.isBlank()) {
+                            noteInput = "Paid full balance"
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = finance.paidContainer,
+                    border = BorderStroke(1.dp, finance.paidText.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("paid_all_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DoneAll,
+                                contentDescription = "Paid all remaining balance",
+                                tint = finance.paidText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Paid All",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = finance.paidText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = Formatters.formatAmount(effectiveRemainingDue),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = finance.paidText
+                        )
+                    }
+                }
+            }
 
-            // Expression input box with live total badge
+            Spacer(modifier = Modifier.height(14.dp))
+
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { next ->
@@ -229,7 +293,7 @@ fun CalculatorAmountSheet(
                         amountInput = next
                     }
                 },
-                label = { Text("Amount or calculation ($currency)") },
+                label = { Text("Amount or calculation ($BDT_SYMBOL)") },
                 placeholder = { Text("e.g. 120 + 45 + 30") },
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = JetBrainsMonoFontFamily,
@@ -273,7 +337,6 @@ fun CalculatorAmountSheet(
                     .testTag("calculator_amount_input")
             )
 
-            // Live calculated result bar
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -293,9 +356,9 @@ fun CalculatorAmountSheet(
                     ) {
                         Text(
                             text = if (eval.hasOperators) {
-                                "Total = ${Formatters.formatAmount(evaluatedAmount, currency)}"
+                                "Total = ${Formatters.formatAmount(evaluatedAmount)}"
                             } else {
-                                Formatters.formatAmount(evaluatedAmount, currency)
+                                Formatters.formatAmount(evaluatedAmount)
                             },
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
@@ -313,7 +376,6 @@ fun CalculatorAmountSheet(
                     )
                 }
 
-                // Date picker trigger chip
                 Surface(
                     onClick = { showDatePicker = true },
                     shape = RoundedCornerShape(10.dp),
@@ -343,7 +405,6 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            // Collapsible built-in quick calculator keypad
             AnimatedVisibility(visible = showKeypad) {
                 Column(
                     modifier = Modifier
@@ -451,7 +512,6 @@ fun CalculatorAmountSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Optional note / items breakdown
             OutlinedTextField(
                 value = noteInput,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_NOTE_LENGTH) noteInput = it },
@@ -465,7 +525,7 @@ fun CalculatorAmountSheet(
                     .testTag("entry_note_input")
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = {
@@ -475,34 +535,34 @@ fun CalculatorAmountSheet(
                 },
                 enabled = isAmountValid && !isSaving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = androidx.compose.ui.graphics.Color.White
+                    containerColor = if (entryType == EntryType.DUE) finance.dueActionBg else finance.paidActionBg,
+                    contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(48.dp)
                     .testTag("save_entry_button")
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
-                        color = androidx.compose.ui.graphics.Color.White,
+                        color = Color.White,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 } else {
                     val actionLabel = when {
                         editingEntry != null && evaluatedAmount != null ->
-                            "Update ${Formatters.formatAmount(evaluatedAmount, currency)}"
+                            "Update ${Formatters.formatAmount(evaluatedAmount)}"
                         evaluatedAmount != null && entryType == EntryType.DUE ->
-                            "Save Due · ${Formatters.formatAmount(evaluatedAmount, currency)}"
+                            "Save Due · ${Formatters.formatAmount(evaluatedAmount)}"
                         evaluatedAmount != null && entryType == EntryType.PAYMENT ->
-                            "Save Payment · ${Formatters.formatAmount(evaluatedAmount, currency)}"
+                            "Save Payment · ${Formatters.formatAmount(evaluatedAmount)}"
                         else -> "Save Entry"
                     }
                     Text(
                         text = actionLabel,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -516,13 +576,13 @@ private fun TypeSegmentButton(
     label: String,
     selected: Boolean,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    activeColor: androidx.compose.ui.graphics.Color,
+    activeColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(11.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
         tonalElevation = if (selected) 1.dp else 0.dp,
         shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier

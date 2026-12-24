@@ -1,17 +1,13 @@
 <resources>
     <string name="app_name">DueBook</string>
-    <string name="tagline">Personal Due &amp; Credit Ledger</string>
+    <string name="dashboard_subtitle">Track daily dues &amp; payments easily</string>
     <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="login_headline">Track every due with zero mental math</string>
-    <string name="login_subtitle">Keep separate ledgers for every shop and person. Every entry calculates automatically and saves only to your Google account.</string>
-    <string name="feature_cloud_only">Cloud-only sync</string>
-    <string name="feature_calculator">Built-in calculator</string>
-    <string name="feature_private">Private to your ID</string>
     <string name="new_account">New Account</string>
     <string name="edit_account">Edit Account</string>
     <string name="delete_account">Delete Account</string>
     <string name="add_due">Add Due</string>
-    <string name="record_payment">Record Payment</string>
+    <string name="record_payment">Add Payment</string>
+    <string name="paid_all">Paid All</string>
     <string name="total_outstanding_due">Total Outstanding Due</string>
     <string name="opening_due">Previous Due</string>
     <string name="total_due_added">Due Added</string>
@@ -21,10 +17,10 @@
     <string name="empty_ledgers_title">No ledger accounts yet</string>
     <string name="empty_ledgers_body">Add a shop or person to start tracking credit expenses and payments automatically.</string>
     <string name="empty_entries_title">No entries yet</string>
-    <string name="empty_entries_body">Tap Add Due to record an expense or Record Payment to log a repayment.</string>
+    <string name="empty_entries_body">Tap Add Due to record an expense or Add Payment to log a repayment.</string>
     <string name="share_summary">Share summary</string>
+    <string name="profile_and_settings">Profile &amp; Settings</string>
     <string name="sign_out">Sign out</string>
-    <string name="retry">Retry</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>

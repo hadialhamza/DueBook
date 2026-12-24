@@ -1,6 +1,5 @@
 package com.example.ui.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.DueBookRepository
@@ -10,8 +9,6 @@ import com.example.model.Ledger
 import com.example.model.LedgerCategory
 import com.example.model.LedgerEntry
 import com.example.model.UiState
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +20,6 @@ import kotlinx.coroutines.launch
 
 class LedgerDetailViewModel(
     private val repository: DueBookRepository,
-    private val currentUserId: String,
     private val ledgerId: String
 ) : ViewModel() {
 
@@ -36,16 +32,10 @@ class LedgerDetailViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    val ledgerState: StateFlow<UiState<Ledger?>> = repository.observeLedger(currentUserId, ledgerId)
+    val ledgerState: StateFlow<UiState<Ledger?>> = repository.observeLedger(ledgerId)
         .map<Ledger?, UiState<Ledger?>> { UiState.Success(it) }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing ledger $ledgerId", rootError)
-            emit(UiState.Error(rootError.localizedMessage ?: "Failed to load account."))
+            emit(UiState.Error(error.localizedMessage ?: "Failed to load account."))
         }
         .stateIn(
             scope = viewModelScope,
@@ -54,16 +44,10 @@ class LedgerDetailViewModel(
         )
 
     val entriesState: StateFlow<UiState<List<LedgerEntry>>> =
-        repository.observeEntries(currentUserId, ledgerId)
+        repository.observeEntries(ledgerId)
             .map<List<LedgerEntry>, UiState<List<LedgerEntry>>> { UiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                Log.w(TAG, "Error observing entries for $ledgerId", rootError)
-                emit(UiState.Error(rootError.localizedMessage ?: "Failed to load entries."))
+                emit(UiState.Error(error.localizedMessage ?: "Failed to load entries."))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -90,7 +74,6 @@ class LedgerDetailViewModel(
         viewModelScope.launch {
             _isSaving.value = true
             val result = repository.addEntry(
-                userId = currentUserId,
                 ledgerId = ledgerId,
                 type = type,
                 amount = amount,
@@ -123,7 +106,6 @@ class LedgerDetailViewModel(
         viewModelScope.launch {
             _isSaving.value = true
             val result = repository.updateEntry(
-                userId = currentUserId,
                 ledgerId = ledgerId,
                 entryId = entryId,
                 newType = newType,
@@ -148,7 +130,7 @@ class LedgerDetailViewModel(
     fun deleteEntry(entryId: String, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.deleteEntry(currentUserId, ledgerId, entryId)
+            val result = repository.deleteEntry(ledgerId, entryId)
             _isSaving.value = false
             result.fold(
                 onSuccess = {
@@ -165,22 +147,21 @@ class LedgerDetailViewModel(
     fun updateLedger(
         name: String,
         category: LedgerCategory,
-        currency: String,
         openingDue: Double,
         phone: String?,
+        address: String?,
         note: String?,
         onComplete: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _isSaving.value = true
             val result = repository.updateLedger(
-                userId = currentUserId,
                 ledgerId = ledgerId,
                 name = name,
                 category = category,
-                currency = currency,
                 openingDue = openingDue,
                 phone = phone,
+                address = address,
                 note = note
             )
             _isSaving.value = false
@@ -199,7 +180,7 @@ class LedgerDetailViewModel(
     fun deleteLedger(onDeleted: () -> Unit) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.deleteLedger(currentUserId, ledgerId)
+            val result = repository.deleteLedger(ledgerId)
             _isSaving.value = false
             result.fold(
                 onSuccess = { onDeleted() },
@@ -211,7 +192,6 @@ class LedgerDetailViewModel(
     }
 
     private companion object {
-        const val TAG = "LedgerDetailVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }
