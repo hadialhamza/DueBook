@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Production Release APK
 
 on:
   push:
@@ -8,9 +8,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-debug-apk:
-    name: Build DueBook Debug APK
+  build-release-apk:
+    name: Build DueBook Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
 
@@ -27,55 +28,90 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Accept Android SDK licenses & install API 37
+      - name: Accept Android SDK licenses & install API 37.0
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || true
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Prepare debug keystore
+      - name: Prepare release signing keystore
         env:
-          KEYSTORE_B64_SECRET: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64_SECRET" ]; then
-            echo "Restoring debug.keystore from GitHub secret DEBUG_KEYSTORE_BASE64..."
-            printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '[:space:]' | base64 --decode > debug.keystore
-          elif [ -f "debug.keystore.base64" ]; then
-            echo "Restoring debug.keystore from repository debug.keystore.base64..."
-            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
-          elif [ ! -f "debug.keystore" ]; then
-            echo "No keystore found; generating a fresh debug.keystore for this build..."
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -alias androiddebugkey \
-              -storepass android \
-              -keypass android \
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "Restoring release keystore from GitHub Secrets..."
+            printf '%s' "$RELEASE_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+            STORE_PASS="$SECRET_STORE_PASSWORD"
+            KEY_PASS="$SECRET_KEY_PASSWORD"
+            KEY_SOURCE="GitHub Secrets (permanent upload key)"
+          else
+            echo "No release keystore secrets found; generating a temporary release keystore for this build..."
+            GEN_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$GEN_PASS"
+            rm -f "$KEYSTORE_FILE"
+            keytool -genkeypair -noprompt \
+              -keystore "$KEYSTORE_FILE" \
+              -alias upload \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=DueBook,O=DueBook,C=US"
+            STORE_PASS="$GEN_PASS"
+            KEY_PASS="$GEN_PASS"
+            KEY_SOURCE="Auto-generated per-run release key (add RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets for permanent signing)"
           fi
 
-          SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk '/SHA-?1:/{print $2; exit}')
-          echo "### DueBook APK Signing Info" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **SHA-1 Fingerprint:** \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "If Google Sign-In fails on device, register this SHA-1 in your Firebase Console Android app settings." >> "$GITHUB_STEP_SUMMARY"
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
 
-      - name: Build Debug APK
+          SHA1=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$STORE_PASS" -keypass "$KEY_PASS" | awk '/SHA-?1:/{print $2; exit}')
+          SHA256=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$STORE_PASS" -keypass "$KEY_PASS" | awk '/SHA-?256:/{print $2; exit}')
+          echo "### DueBook Production Release APK Signing Info" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Signing Key:** $KEY_SOURCE" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA-1:** \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA-256:** \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Important for Google Sign-In:** Register the SHA-1 above in Firebase Console -> Project settings -> Your Android app (\`com.aistudio.duebook.kvrpxt\`) so Google Sign-In works in the installed release APK." >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-1: $SHA1"
+          echo "SHA-256: $SHA256"
+
+      - name: Build Production Release APK
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleRelease \
+              --no-daemon \
+              --no-configuration-cache \
+              --console=plain \
+              --stacktrace \
+              -Dorg.gradle.workers.max=2 \
+              -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleRelease \
+              --no-daemon \
+              --no-configuration-cache \
+              --console=plain \
+              --stacktrace \
+              -Dorg.gradle.workers.max=2 \
+              -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
           fi
 
-      - name: Upload APK artifact
+      - name: Verify Release APK output
+        run: |
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DueBook-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: DueBook-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
