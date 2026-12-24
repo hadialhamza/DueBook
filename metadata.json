@@ -1,0 +1,6 @@
+{
+  "name": "DueBook",
+  "description": "Cloud-synced personal due ledger to track daily credit expenses and payments per shop or person.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

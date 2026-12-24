@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(currency) {
+      return currency is string && currency in ['৳', '$', '₹', '€', '£'];
+    }
+
+    function isValidCategory(category) {
+      return category is string && category in ['SHOP', 'PERSON', 'PHARMACY', 'FOOD', 'UTILITY', 'OTHER'];
+    }
+
+    function isValidEntryType(entryType) {
+      return entryType is string && entryType in ['DUE', 'PAYMENT'];
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidCurrency(data.defaultCurrency) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidLedger(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             isValidCategory(data.category) &&
+             isValidCurrency(data.currency) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.openingDue is number && data.openingDue >= 0 && data.openingDue <= 100000000 &&
+             data.totalDueAdded is number && data.totalDueAdded >= 0 && data.totalDueAdded <= 1000000000 &&
+             data.totalPaid is number && data.totalPaid >= 0 && data.totalPaid <= 1000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEntry(data, userId, ledgerId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.ledgerId is string &&
+             data.ledgerId == ledgerId &&
+             isValidEntryType(data.type) &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             (!('expression' in data) || (data.expression is string && data.expression.size() <= 120)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.entryDateMillis is int && data.entryDateMillis > 0 && data.entryDateMillis <= 4102444800000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Per-user cloud preferences document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'defaultCurrency', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'defaultCurrency', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['defaultCurrency', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User-owned ledgers (shops and people)
+      match /ledgers/{ledgerId} {
+        allow get: if isOwner(userId) && isValidId(ledgerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'category', 'currency',
+                           'openingDue', 'totalDueAdded', 'totalPaid',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'category', 'currency',
+                           'phone', 'note',
+                           'openingDue', 'totalDueAdded', 'totalPaid',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLedger(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidLedger(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'category', 'currency', 'phone', 'note',
+                           'openingDue', 'totalDueAdded', 'totalPaid', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(ledgerId);
+
+        // Individual credit/due and payment entries under a ledger
+        match /entries/{entryId} {
+          allow get: if isOwner(userId) && isValidId(ledgerId) && isValidId(entryId);
+          allow list: if isOwner(userId) && isValidId(ledgerId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(ledgerId) &&
+                           isValidId(entryId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'ledgerId', 'type', 'amount',
+                             'entryDateMillis', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'ledgerId', 'type', 'amount',
+                             'expression', 'note',
+                             'entryDateMillis', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidEntry(incoming(), userId, ledgerId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/ledgers/$(ledgerId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(ledgerId) &&
+                           isValidId(entryId) &&
+                           isValidEntry(incoming(), userId, ledgerId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().ledgerId == existing().ledgerId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'type', 'amount', 'expression', 'note', 'entryDateMillis', 'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(ledgerId) && isValidId(entryId);
+        }
+      }
+    }
+  }
+}

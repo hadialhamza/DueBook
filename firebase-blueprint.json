@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Cloud-stored account preferences for the authenticated Google user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this settings document."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "description": "Preferred currency symbol applied to new ledgers.",
+          "enum": ["৳", "$", "₹", "€", "£"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "defaultCurrency", "createdAt", "updatedAt"]
+    },
+    "Ledger": {
+      "title": "Ledger",
+      "description": "An individual credit/due account for a shop or person.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this ledger."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the shop or person (1 to 60 chars)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Account category.",
+          "enum": ["SHOP", "PERSON", "PHARMACY", "FOOD", "UTILITY", "OTHER"]
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number (up to 25 chars)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional account note (up to 200 chars)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency symbol for this ledger.",
+          "enum": ["৳", "$", "₹", "€", "£"]
+        },
+        "openingDue": {
+          "type": "number",
+          "description": "Previous due balance carried forward when creating the ledger."
+        },
+        "totalDueAdded": {
+          "type": "number",
+          "description": "Running total of all DUE entries added to this ledger."
+        },
+        "totalPaid": {
+          "type": "number",
+          "description": "Running total of all PAYMENT entries recorded in this ledger."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "currency",
+        "openingDue",
+        "totalDueAdded",
+        "totalPaid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "An individual credit expense (DUE) or repayment (PAYMENT) record within a ledger.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this entry."
+        },
+        "ledgerId": {
+          "type": "string",
+          "description": "Parent ledger document ID."
+        },
+        "type": {
+          "type": "string",
+          "description": "Entry direction: DUE adds to balance owed, PAYMENT subtracts from it.",
+          "enum": ["DUE", "PAYMENT"]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount for this entry."
+        },
+        "expression": {
+          "type": "string",
+          "description": "Optional calculator expression used to compute the amount (up to 120 chars)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional item breakdown or payment description (up to 200 chars)."
+        },
+        "entryDateMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds for the date the expense or payment occurred."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp (submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "ledgerId",
+        "type",
+        "amount",
+        "entryDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user cloud preferences document."
+    },
+    "/users/{userId}/ledgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/Ledger" },
+      "description": "User-owned credit/due accounts for shops and people."
+    },
+    "/users/{userId}/ledgers/{ledgerId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Individual due expense and payment records under a ledger."
+    }
+  }
+}
