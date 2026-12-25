@@ -1,0 +1,136 @@
+package com.duebook.app.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.duebook.app.data.DueBookRepository
+import com.duebook.app.model.ThemeMode
+import com.duebook.app.model.UserProfile
+import com.duebook.app.ui.screens.HomeScreen
+import com.duebook.app.ui.screens.LedgerDetailScreen
+import com.duebook.app.ui.screens.ProfileScreen
+import com.duebook.app.ui.theme.DueBookTheme
+import com.duebook.app.ui.viewmodel.HomeViewModel
+import com.duebook.app.ui.viewmodel.LedgerDetailViewModel
+import com.duebook.app.ui.viewmodel.ProfileViewModel
+
+const val ROUTE_HOME = "home"
+const val ROUTE_PROFILE = "profile"
+const val ROUTE_LEDGER_DETAIL = "ledger/{ledgerId}"
+
+@Composable
+fun DueBookApp() {
+    val context = LocalContext.current
+    val repository = remember(context) {
+        DueBookRepository.getInstance(context.applicationContext)
+    }
+
+    val profile by repository.observeProfile().collectAsStateWithLifecycle(
+        initialValue = UserProfile()
+    )
+
+    // Automatically retry any pending Google Drive backup whenever the app comes to foreground
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) {
+                repository.flushPendingBackupIfNeeded()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val useDarkTheme = when (profile.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    val navController = rememberNavController()
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                HomeViewModel(DueBookRepository.getInstance(app))
+            }
+        }
+    )
+
+    DueBookTheme(darkTheme = useDarkTheme) {
+        NavHost(
+            navController = navController,
+            startDestination = ROUTE_HOME
+        ) {
+            composable(route = ROUTE_HOME) {
+                HomeScreen(
+                    viewModel = homeViewModel,
+                    googleDisplayName = profile.googleName,
+                    googleEmail = profile.googleEmail,
+                    googlePhotoUrl = profile.googlePhotoUrl,
+                    onOpenLedger = { ledgerId ->
+                        navController.navigate("ledger/$ledgerId") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenProfile = {
+                        navController.navigate(ROUTE_PROFILE) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(route = ROUTE_PROFILE) {
+                val profileViewModel: ProfileViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY])
+                            ProfileViewModel(DueBookRepository.getInstance(app))
+                        }
+                    }
+                )
+                ProfileScreen(
+                    viewModel = profileViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = ROUTE_LEDGER_DETAIL,
+                arguments = listOf(navArgument("ledgerId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val ledgerId = backStackEntry.arguments?.getString("ledgerId").orEmpty()
+                val detailViewModel: LedgerDetailViewModel = viewModel(
+                    key = "ledger_$ledgerId",
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY])
+                            LedgerDetailViewModel(DueBookRepository.getInstance(app), ledgerId)
+                        }
+                    }
+                )
+                LedgerDetailScreen(
+                    viewModel = detailViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}

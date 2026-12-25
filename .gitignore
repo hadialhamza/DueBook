@@ -15,6 +15,10 @@
 .cxx
 local.properties
 .env
+keystore.properties
 debug.keystore
-.android-preview/
+my-upload-key.jks
+*.jks
+app/google-services.json
+DueBook-release.apk
 *-debug.log

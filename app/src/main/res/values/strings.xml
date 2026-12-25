@@ -7,12 +7,10 @@
     <string name="delete_account">Delete Account</string>
     <string name="add_due">Add Due</string>
     <string name="record_payment">Add Payment</string>
-    <string name="paid_all">Paid All</string>
     <string name="total_outstanding_due">Total Outstanding Due</string>
     <string name="opening_due">Previous Due</string>
     <string name="total_due_added">Due Added</string>
     <string name="total_paid">Total Paid</string>
-    <string name="current_balance">Current Balance</string>
     <string name="search_hint">Search shops or people…</string>
     <string name="empty_ledgers_title">No ledger accounts yet</string>
     <string name="empty_ledgers_body">Add a shop or person to start tracking credit expenses and payments automatically.</string>
@@ -20,8 +18,7 @@
     <string name="empty_entries_body">Tap Add Due to record an expense or Add Payment to log a repayment.</string>
     <string name="share_summary">Share summary</string>
     <string name="profile_and_settings">Profile &amp; Settings</string>
-    <string name="sign_out">Sign out</string>
-    <string name="save">Save</string>
+    <string name="sign_out">Disconnect</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
 </resources>
