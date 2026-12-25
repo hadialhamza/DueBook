@@ -17,11 +17,22 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+data class SnackbarEvent(
+    val id: Long,
+    val message: String,
+    val actionLabel: String? = null,
+    val isUndoDelete: Boolean = false
+)
 
 class LedgerDetailViewModel(
     private val repository: DueBookRepository,
     private val ledgerId: String
 ) : ViewModel() {
+
+    private val eventIdCounter = AtomicLong(0L)
+    private var lastDeletedEntry: LedgerEntry? = null
 
     private val _selectedFilter = MutableStateFlow(EntryFilter.ALL)
     val selectedFilter: StateFlow<EntryFilter> = _selectedFilter.asStateFlow()
@@ -29,8 +40,8 @@ class LedgerDetailViewModel(
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _snackbarEvent = MutableStateFlow<SnackbarEvent?>(null)
+    val snackbarEvent: StateFlow<SnackbarEvent?> = _snackbarEvent.asStateFlow()
 
     val ledgerState: StateFlow<UiState<Ledger?>> = repository.observeLedger(ledgerId)
         .map<Ledger?, UiState<Ledger?>> { UiState.Success(it) }
@@ -59,13 +70,20 @@ class LedgerDetailViewModel(
         _selectedFilter.value = filter
     }
 
-    fun clearMessage() {
-        _message.value = null
+    fun showMessage(text: String) {
+        _snackbarEvent.value = SnackbarEvent(
+            id = eventIdCounter.incrementAndGet(),
+            message = text
+        )
+    }
+
+    fun clearSnackbarEvent() {
+        _snackbarEvent.value = null
     }
 
     fun addEntry(
         type: EntryType,
-        amount: Double,
+        amountPaisa: Long,
         expression: String?,
         note: String?,
         entryDateMillis: Long,
@@ -76,7 +94,7 @@ class LedgerDetailViewModel(
             val result = repository.addEntry(
                 ledgerId = ledgerId,
                 type = type,
-                amount = amount,
+                amountPaisa = amountPaisa,
                 expression = expression,
                 note = note,
                 entryDateMillis = entryDateMillis
@@ -84,11 +102,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    _message.value = if (type == EntryType.DUE) "Due added" else "Payment recorded"
+                    showMessage(if (type == EntryType.DUE) "Due added" else "Payment recorded")
                     onComplete()
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to save entry."
+                    showMessage(e.localizedMessage ?: "Failed to save entry.")
                 }
             )
         }
@@ -97,7 +115,7 @@ class LedgerDetailViewModel(
     fun updateEntry(
         entryId: String,
         newType: EntryType,
-        newAmount: Double,
+        newAmountPaisa: Long,
         newExpression: String?,
         newNote: String?,
         newDateMillis: Long,
@@ -109,7 +127,7 @@ class LedgerDetailViewModel(
                 ledgerId = ledgerId,
                 entryId = entryId,
                 newType = newType,
-                newAmount = newAmount,
+                newAmountPaisa = newAmountPaisa,
                 newExpression = newExpression,
                 newNote = newNote,
                 newDateMillis = newDateMillis
@@ -117,11 +135,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    _message.value = "Entry updated"
+                    showMessage("Entry updated")
                     onComplete()
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to update entry."
+                    showMessage(e.localizedMessage ?: "Failed to update entry.")
                 }
             )
         }
@@ -133,13 +151,35 @@ class LedgerDetailViewModel(
             val result = repository.deleteEntry(ledgerId, entryId)
             _isSaving.value = false
             result.fold(
-                onSuccess = {
-                    _message.value = "Entry deleted"
+                onSuccess = { deleted ->
+                    if (deleted != null) {
+                        lastDeletedEntry = deleted
+                        _snackbarEvent.value = SnackbarEvent(
+                            id = eventIdCounter.incrementAndGet(),
+                            message = "Entry deleted",
+                            actionLabel = "UNDO",
+                            isUndoDelete = true
+                        )
+                    } else {
+                        showMessage("Entry not found")
+                    }
                     onComplete()
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to delete entry."
+                    showMessage(e.localizedMessage ?: "Failed to delete entry.")
                 }
+            )
+        }
+    }
+
+    fun undoDeleteEntry() {
+        val snapshot = lastDeletedEntry ?: return
+        lastDeletedEntry = null
+        viewModelScope.launch {
+            val result = repository.restoreEntry(snapshot)
+            result.fold(
+                onSuccess = { showMessage("Entry restored") },
+                onFailure = { e -> showMessage(e.localizedMessage ?: "Failed to restore entry.") }
             )
         }
     }
@@ -147,7 +187,7 @@ class LedgerDetailViewModel(
     fun updateLedger(
         name: String,
         category: LedgerCategory,
-        openingDue: Double,
+        openingDuePaisa: Long,
         phone: String?,
         address: String?,
         note: String?,
@@ -159,7 +199,7 @@ class LedgerDetailViewModel(
                 ledgerId = ledgerId,
                 name = name,
                 category = category,
-                openingDue = openingDue,
+                openingDuePaisa = openingDuePaisa,
                 phone = phone,
                 address = address,
                 note = note
@@ -167,11 +207,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    _message.value = "Account updated"
+                    showMessage("Account updated")
                     onComplete()
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to update account."
+                    showMessage(e.localizedMessage ?: "Failed to update account.")
                 }
             )
         }
@@ -185,7 +225,7 @@ class LedgerDetailViewModel(
             result.fold(
                 onSuccess = { onDeleted() },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to delete account."
+                    showMessage(e.localizedMessage ?: "Failed to delete account.")
                 }
             )
         }

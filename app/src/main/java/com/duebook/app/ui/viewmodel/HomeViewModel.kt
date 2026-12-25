@@ -79,7 +79,7 @@ class HomeViewModel(
     fun createLedger(
         name: String,
         category: LedgerCategory,
-        openingDue: Double,
+        openingDuePaisa: Long,
         phone: String?,
         address: String?,
         note: String?,
@@ -90,7 +90,7 @@ class HomeViewModel(
             val result = repository.createLedger(
                 name = name,
                 category = category,
-                openingDue = openingDue,
+                openingDuePaisa = openingDuePaisa,
                 phone = phone,
                 address = address,
                 note = note

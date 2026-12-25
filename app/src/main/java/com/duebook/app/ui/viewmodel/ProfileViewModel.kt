@@ -83,12 +83,6 @@ class ProfileViewModel(
         }
     }
 
-    fun setCompactCards(compact: Boolean) {
-        viewModelScope.launch {
-            repository.updateProfile(compactCards = compact)
-        }
-    }
-
     fun saveAvatar(uri: Uri) {
         viewModelScope.launch {
             val result = repository.saveCustomAvatar(uri)

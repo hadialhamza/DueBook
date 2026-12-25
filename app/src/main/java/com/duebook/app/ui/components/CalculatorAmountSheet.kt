@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -60,33 +59,35 @@ import androidx.compose.ui.unit.sp
 import com.duebook.app.data.DueBookRepository
 import com.duebook.app.model.BDT_SYMBOL
 import com.duebook.app.model.EntryType
+import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerEntry
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.ui.theme.LocalFinanceColors
 import com.duebook.app.util.ExpressionEvaluator
 import com.duebook.app.util.Formatters
+import com.duebook.app.util.Money
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorAmountSheet(
-    currentDueBalance: Double,
+    ledger: Ledger,
     initialType: EntryType,
     editingEntry: LedgerEntry? = null,
     isSaving: Boolean,
     onDismiss: () -> Unit,
-    onSave: (type: EntryType, amount: Double, expression: String?, note: String?, dateMillis: Long) -> Unit,
+    onSave: (type: EntryType, amountPaisa: Long, expression: String?, note: String?, dateMillis: Long) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val finance = LocalFinanceColors.current
 
-    var entryType by remember { mutableStateOf(editingEntry?.entryTypeEnum ?: initialType) }
+    var entryType by remember { mutableStateOf(editingEntry?.type ?: initialType) }
     var amountInput by remember {
         mutableStateOf(
             when {
                 editingEntry == null -> ""
                 !editingEntry.expression.isNullOrBlank() -> editingEntry.expression
-                else -> Formatters.formatNumberPlain(editingEntry.amount)
+                else -> Money.formatPlain(editingEntry.amountPaisa)
             }
         )
     }
@@ -99,23 +100,13 @@ fun CalculatorAmountSheet(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val eval = remember(amountInput) { ExpressionEvaluator.evaluate(amountInput) }
-    val evaluatedAmount = eval.value
-    val isAmountValid = evaluatedAmount != null &&
-        !eval.isIncomplete &&
-        evaluatedAmount > 0.0 &&
-        evaluatedAmount <= DueBookRepository.MAX_SINGLE_AMOUNT
+    val evaluatedPaisa = eval.amountPaisa
+    val isAmountValid = eval.isPositiveValid
     val accentColor = if (entryType == EntryType.DUE) finance.dueText else finance.paidText
     val accentContainer = if (entryType == EntryType.DUE) finance.dueContainer else finance.paidContainer
 
-    // Paid All remaining due calculation (handles editing an existing payment accurately too)
-    val effectiveRemainingDue = remember(currentDueBalance, editingEntry) {
-        if (editingEntry != null && editingEntry.entryTypeEnum == EntryType.PAYMENT) {
-            currentDueBalance + editingEntry.amount
-        } else if (editingEntry != null && editingEntry.entryTypeEnum == EntryType.DUE) {
-            (currentDueBalance - editingEntry.amount).coerceAtLeast(0.0)
-        } else {
-            currentDueBalance.coerceAtLeast(0.0)
-        }
+    val effectiveRemainingDuePaisa = remember(ledger, editingEntry) {
+        ledger.effectiveRemainingDueForEntry(editingEntry)
     }
 
     if (showDatePicker) {
@@ -177,7 +168,7 @@ fun CalculatorAmountSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
         Column(
             modifier = Modifier
@@ -185,8 +176,8 @@ fun CalculatorAmountSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -202,14 +193,14 @@ fun CalculatorAmountSheet(
                     Surface(
                         onClick = { showDeleteConfirm = true },
                         enabled = !isSaving,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 34.dp)
                             .testTag("delete_entry_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -229,16 +220,16 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Type toggle segmented pills
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 TypeSegmentButton(
                     label = "Due (+)",
@@ -263,25 +254,25 @@ fun CalculatorAmountSheet(
             }
 
             // Paid All quick action when recording/editing a payment
-            AnimatedVisibility(visible = entryType == EntryType.PAYMENT && effectiveRemainingDue > 0.004) {
+            AnimatedVisibility(visible = entryType == EntryType.PAYMENT && effectiveRemainingDuePaisa > 0L) {
                 Surface(
                     onClick = {
-                        amountInput = Formatters.formatNumberPlain(effectiveRemainingDue)
+                        amountInput = Money.formatPlain(effectiveRemainingDuePaisa)
                         if (noteInput.isBlank()) {
                             noteInput = "Paid full balance"
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = finance.paidContainer,
                     border = BorderStroke(1.dp, finance.paidText.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp)
-                        .heightIn(min = 48.dp)
+                        .padding(top = 8.dp)
+                        .heightIn(min = 36.dp)
                         .testTag("paid_all_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -303,7 +294,7 @@ fun CalculatorAmountSheet(
                             )
                         }
                         Text(
-                            text = Formatters.formatAmount(effectiveRemainingDue),
+                            text = Money.formatAmount(effectiveRemainingDuePaisa),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
@@ -314,7 +305,7 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = amountInput,
@@ -341,7 +332,7 @@ fun CalculatorAmountSheet(
                         color = accentContainer,
                         modifier = Modifier
                             .padding(end = 6.dp)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 36.dp)
                             .testTag("toggle_calculator_keypad")
                     ) {
                         Row(
@@ -383,24 +374,24 @@ fun CalculatorAmountSheet(
                     )
                 } else if (eval.isIncomplete && amountInput.isNotBlank()) {
                     Text(
-                        text = if (evaluatedAmount != null) {
-                            "Preview: ${Formatters.formatAmount(evaluatedAmount)} • finish expression"
+                        text = if (evaluatedPaisa != null) {
+                            "Preview: ${Money.formatAmount(evaluatedPaisa)} • finish expression"
                         } else {
                             "Finish or clear the operator"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else if (evaluatedAmount != null) {
+                } else if (evaluatedPaisa != null) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = accentContainer
                     ) {
                         Text(
                             text = if (eval.hasOperators) {
-                                "Total = ${Formatters.formatAmount(evaluatedAmount)}"
+                                "Total = ${Money.formatAmount(evaluatedPaisa)}"
                             } else {
-                                Formatters.formatAmount(evaluatedAmount)
+                                Money.formatAmount(evaluatedPaisa)
                             },
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
@@ -424,13 +415,13 @@ fun CalculatorAmountSheet(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 36.dp)
                         .testTag("entry_date_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = AppIcons.CalendarToday,
@@ -451,11 +442,11 @@ fun CalculatorAmountSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     val rows = listOf(
                         listOf("7", "8", "9", "÷"),
@@ -466,7 +457,7 @@ fun CalculatorAmountSheet(
                     rows.forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             row.forEach { key ->
                                 val isOp = key in listOf("÷", "×", "-", "+")
@@ -479,11 +470,11 @@ fun CalculatorAmountSheet(
                                             else -> amountInput + key
                                         }
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (isOp) accentContainer else MaterialTheme.colorScheme.surface,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (isBack) {
@@ -491,13 +482,13 @@ fun CalculatorAmountSheet(
                                                 imageVector = AppIcons.Backspace,
                                                 contentDescription = "Backspace",
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         } else {
                                             Text(
                                                 text = key,
                                                 fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = if (isOp) 20.sp else 18.sp,
+                                                fontSize = if (isOp) 18.sp else 16.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (isOp) accentColor else MaterialTheme.colorScheme.onSurface
                                             )
@@ -509,15 +500,15 @@ fun CalculatorAmountSheet(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Surface(
                             onClick = { amountInput = "" },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surface,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -529,16 +520,16 @@ fun CalculatorAmountSheet(
                         }
                         Surface(
                             onClick = {
-                                evaluatedAmount?.let {
-                                    amountInput = Formatters.formatNumberPlain(it)
+                                evaluatedPaisa?.let {
+                                    amountInput = Money.formatPlain(it)
                                 }
                             },
-                            enabled = evaluatedAmount != null && eval.hasOperators,
-                            shape = RoundedCornerShape(12.dp),
-                            color = accentColor.copy(alpha = if (eval.hasOperators && evaluatedAmount != null) 0.16f else 0.06f),
+                            enabled = evaluatedPaisa != null && eval.hasOperators,
+                            shape = RoundedCornerShape(10.dp),
+                            color = accentColor.copy(alpha = if (eval.hasOperators && evaluatedPaisa != null) 0.16f else 0.06f),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -552,7 +543,7 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = noteInput,
@@ -561,29 +552,29 @@ fun CalculatorAmountSheet(
                 placeholder = { Text(if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("entry_note_input")
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Button(
                 onClick = {
-                    val value = evaluatedAmount ?: return@Button
+                    val valuePaisa = evaluatedPaisa ?: return@Button
                     val savedExpression = if (eval.hasOperators) amountInput.trim() else null
-                    onSave(entryType, value, savedExpression, noteInput.trim().ifEmpty { null }, selectedDateMillis)
+                    onSave(entryType, valuePaisa, savedExpression, noteInput.trim().ifEmpty { null }, selectedDateMillis)
                 },
                 enabled = isAmountValid && !isSaving,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (entryType == EntryType.DUE) finance.dueActionBg else finance.paidActionBg,
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(44.dp)
                     .testTag("save_entry_button")
             ) {
                 if (isSaving) {
@@ -594,12 +585,12 @@ fun CalculatorAmountSheet(
                     )
                 } else {
                     val actionLabel = when {
-                        editingEntry != null && evaluatedAmount != null ->
-                            "Update ${Formatters.formatAmount(evaluatedAmount)}"
-                        evaluatedAmount != null && entryType == EntryType.DUE ->
-                            "Save Due · ${Formatters.formatAmount(evaluatedAmount)}"
-                        evaluatedAmount != null && entryType == EntryType.PAYMENT ->
-                            "Save Payment · ${Formatters.formatAmount(evaluatedAmount)}"
+                        editingEntry != null && evaluatedPaisa != null ->
+                            "Update ${Money.formatAmount(evaluatedPaisa)}"
+                        evaluatedPaisa != null && entryType == EntryType.DUE ->
+                            "Save Due · ${Money.formatAmount(evaluatedPaisa)}"
+                        evaluatedPaisa != null && entryType == EntryType.PAYMENT ->
+                            "Save Payment · ${Money.formatAmount(evaluatedPaisa)}"
                         else -> "Save Entry"
                     }
                     Text(
@@ -623,13 +614,13 @@ private fun TypeSegmentButton(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(9.dp),
         color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
         tonalElevation = if (selected) 1.dp else 0.dp,
         shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .height(38.dp)
+            .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
     ) {
         Row(

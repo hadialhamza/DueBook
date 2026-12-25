@@ -1,21 +1,39 @@
 package com.duebook.app.util
 
 import java.math.BigDecimal
-import java.math.RoundingMode
-import kotlin.math.abs
+import java.math.MathContext
 
 /**
- * Safe recursive-descent arithmetic expression evaluator for built-in ledger calculations.
- * Supports +, -, *, /, ×, ÷, decimals, and parentheses without using eval/scripting engines.
+ * Exact [BigDecimal]-backed recursive-descent arithmetic evaluator for ledger calculations.
+ * Supports +, -, *, /, ×, ÷, −, decimals, unary signs, and parentheses without scripting engines.
+ *
+ * Intermediate arithmetic uses [MathContext.DECIMAL64] so expressions like `(10 / 3) * 3` resolve
+ * accurately to `10` before rounding the final result to integer paisa via [Money.toPaisaOrNull].
  */
 object ExpressionEvaluator {
 
+    private val MATH_CONTEXT = MathContext.DECIMAL64
+    private const val MAX_INTERMEDIATE_DIGITS = 30
+
     data class EvalResult(
-        val value: Double?,
+        val amountPaisa: Long?,
         val hasOperators: Boolean,
         val error: String? = null,
         val isIncomplete: Boolean = false
-    )
+    ) {
+        val isPositiveValid: Boolean
+            get() = error == null &&
+                !isIncomplete &&
+                amountPaisa != null &&
+                amountPaisa > 0L &&
+                amountPaisa <= Money.MAX_SINGLE_AMOUNT_PAISA
+
+        val isNonNegativeValid: Boolean
+            get() = error == null &&
+                !isIncomplete &&
+                amountPaisa != null &&
+                amountPaisa in 0L..Money.MAX_SINGLE_AMOUNT_PAISA
+    }
 
     fun evaluate(rawInput: String): EvalResult {
         val cleaned = rawInput
@@ -26,100 +44,118 @@ object ExpressionEvaluator {
             .replace("−", "-")
 
         if (cleaned.isEmpty()) {
-            return EvalResult(value = null, hasOperators = false)
+            return EvalResult(amountPaisa = null, hasOperators = false)
         }
 
-        // Reject invalid characters
         if (!cleaned.all { it.isDigit() || it in "+-*/.()" }) {
-            return EvalResult(value = null, hasOperators = false, error = "Invalid character")
+            return EvalResult(amountPaisa = null, hasOperators = false, error = "Invalid character")
         }
 
-        // Detect trailing operator so live preview still works while preventing accidental incomplete saves
         val hasTrailingOperator = cleaned.last() in "+-*/"
         var normalized = cleaned
         while (normalized.isNotEmpty() && normalized.last() in "+-*/") {
             normalized = normalized.dropLast(1)
         }
         if (normalized.isEmpty()) {
-            return EvalResult(value = null, hasOperators = false, isIncomplete = hasTrailingOperator)
+            return EvalResult(amountPaisa = null, hasOperators = false, isIncomplete = hasTrailingOperator)
         }
 
-        val hasOps = hasTrailingOperator || normalized.drop(1).any { it in "+-*/" } || normalized.contains('(')
+        val hasOps = hasTrailingOperator ||
+            normalized.drop(1).any { it in "+-*/" } ||
+            normalized.contains('(')
+
         val parser = Parser(normalized)
         return try {
             val result = parser.parseExpression()
             if (!parser.isAtEnd()) {
-                EvalResult(value = null, hasOperators = hasOps, error = "Incomplete expression", isIncomplete = true)
-            } else if (!result.isFinite()) {
-                EvalResult(value = null, hasOperators = hasOps, error = "Cannot divide by zero")
-            } else {
                 EvalResult(
-                    value = roundToCents(result),
+                    amountPaisa = null,
                     hasOperators = hasOps,
-                    isIncomplete = hasTrailingOperator
+                    error = if (parser.peekChar() == '.') "Check expression" else "Incomplete expression",
+                    isIncomplete = parser.peekChar() != '.'
                 )
+            } else {
+                val paisa = Money.toPaisaOrNull(result)
+                when {
+                    paisa == null -> EvalResult(
+                        amountPaisa = null,
+                        hasOperators = hasOps,
+                        error = "Amount is too large"
+                    )
+                    paisa > Money.MAX_SINGLE_AMOUNT_PAISA || paisa < -Money.MAX_SINGLE_AMOUNT_PAISA -> EvalResult(
+                        amountPaisa = paisa,
+                        hasOperators = hasOps,
+                        error = "Amount is too large"
+                    )
+                    else -> EvalResult(
+                        amountPaisa = paisa,
+                        hasOperators = hasOps,
+                        isIncomplete = hasTrailingOperator
+                    )
+                }
             }
+        } catch (_: DivisionByZeroException) {
+            EvalResult(amountPaisa = null, hasOperators = hasOps, error = "Cannot divide by zero")
+        } catch (_: ArithmeticException) {
+            EvalResult(amountPaisa = null, hasOperators = hasOps, error = "Amount is too large")
         } catch (_: IllegalArgumentException) {
-            EvalResult(value = null, hasOperators = hasOps, error = "Check expression", isIncomplete = hasTrailingOperator)
+            EvalResult(
+                amountPaisa = null,
+                hasOperators = hasOps,
+                error = "Check expression",
+                isIncomplete = hasTrailingOperator
+            )
         }
     }
 
-    fun roundToCents(value: Double): Double {
-        if (!value.isFinite()) return 0.0
-        return try {
-            val rounded = BigDecimal.valueOf(value)
-                .setScale(2, RoundingMode.HALF_UP)
-                .toDouble()
-            if (abs(rounded) < 0.0001) 0.0 else rounded
-        } catch (_: NumberFormatException) {
-            0.0
-        }
-    }
+    private class DivisionByZeroException : RuntimeException()
 
     private class Parser(private val src: String) {
         private var pos = 0
 
         fun isAtEnd(): Boolean = pos >= src.length
 
-        private fun peek(): Char? = if (pos < src.length) src[pos] else null
+        fun peekChar(): Char? = if (pos < src.length) src[pos] else null
 
         private fun eat(expected: Char): Boolean {
-            if (peek() == expected) {
+            if (peekChar() == expected) {
                 pos++
                 return true
             }
             return false
         }
 
-        fun parseExpression(): Double {
+        fun parseExpression(): BigDecimal {
             var x = parseTerm()
             while (true) {
                 when {
-                    eat('+') -> x += parseTerm()
-                    eat('-') -> x -= parseTerm()
+                    eat('+') -> x = x.add(parseTerm(), MATH_CONTEXT)
+                    eat('-') -> x = x.subtract(parseTerm(), MATH_CONTEXT)
                     else -> return x
                 }
             }
         }
 
-        private fun parseTerm(): Double {
+        private fun parseTerm(): BigDecimal {
             var x = parseFactor()
             while (true) {
                 when {
-                    eat('*') -> x *= parseFactor()
+                    eat('*') -> x = x.multiply(parseFactor(), MATH_CONTEXT)
                     eat('/') -> {
                         val divisor = parseFactor()
-                        if (abs(divisor) < 1e-12) return Double.NaN
-                        x /= divisor
+                        if (divisor.compareTo(BigDecimal.ZERO) == 0) {
+                            throw DivisionByZeroException()
+                        }
+                        x = x.divide(divisor, MATH_CONTEXT)
                     }
                     else -> return x
                 }
             }
         }
 
-        private fun parseFactor(): Double {
+        private fun parseFactor(): BigDecimal {
             if (eat('+')) return parseFactor()
-            if (eat('-')) return -parseFactor()
+            if (eat('-')) return parseFactor().negate(MATH_CONTEXT)
 
             if (eat('(')) {
                 val x = parseExpression()
@@ -130,7 +166,7 @@ object ExpressionEvaluator {
             val start = pos
             var seenDot = false
             while (true) {
-                val ch = peek() ?: break
+                val ch = peekChar() ?: break
                 if (ch.isDigit()) {
                     pos++
                 } else if (ch == '.' && !seenDot) {
@@ -144,7 +180,12 @@ object ExpressionEvaluator {
             if (pos == start) throw IllegalArgumentException("Expected number")
             val token = src.substring(start, pos)
             if (token == ".") throw IllegalArgumentException("Invalid number")
-            return token.toDoubleOrNull() ?: throw IllegalArgumentException("Invalid number")
+            if (token.length > MAX_INTERMEDIATE_DIGITS) throw ArithmeticException("Number too long")
+            return try {
+                BigDecimal(token)
+            } catch (_: NumberFormatException) {
+                throw IllegalArgumentException("Invalid number")
+            }
         }
     }
 }

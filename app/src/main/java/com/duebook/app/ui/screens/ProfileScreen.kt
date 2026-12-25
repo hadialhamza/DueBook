@@ -45,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -105,13 +104,17 @@ fun ProfileScreen(
     var isConnecting by remember { mutableStateOf(false) }
 
     // Wait until Room actually emits the stored profile before seeding editable inputs
-    LaunchedEffect(profileLoaded, profile.displayName, profile.bio, profile.googleName) {
+    val savedName = profile.displayName.ifBlank { profile.googleName }
+    val savedBio = profile.bio
+    LaunchedEffect(profileLoaded, savedName, savedBio) {
         if (profileLoaded && !initializedFields) {
-            nameInput = profile.displayName.ifBlank { profile.googleName }
-            bioInput = profile.bio
+            nameInput = savedName
+            bioInput = savedBio
             initializedFields = true
         }
     }
+    val hasUnsavedProfileChanges = initializedFields &&
+        (nameInput.trim() != savedName.trim() || bioInput.trim() != savedBio.trim())
 
     LaunchedEffect(message) {
         val current = message ?: return@LaunchedEffect
@@ -190,6 +193,7 @@ fun ProfileScreen(
         snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                expandedHeight = 52.dp,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
@@ -224,32 +228,32 @@ fun ProfileScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Profile Editor Card
                 item(key = "profile_card") {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 ProfileAvatar(
                                     customAvatarPath = profile.customAvatarPath,
                                     googlePhotoUrl = profile.googlePhotoUrl,
                                     displayName = effectiveName,
                                     fallbackEmail = profile.googleEmail,
-                                    fontSize = 26.sp,
-                                    modifier = Modifier.size(68.dp)
+                                    fontSize = 20.sp,
+                                    modifier = Modifier.size(54.dp)
                                 )
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -291,35 +295,35 @@ fun ProfileScreen(
                                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                                 )
                                             },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                             modifier = Modifier
-                                                .heightIn(min = 48.dp)
+                                                .heightIn(min = 34.dp)
                                                 .testTag("change_photo_button")
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.PhotoCamera,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(15.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Spacer(modifier = Modifier.width(5.dp))
                                             Text("Change Photo", style = MaterialTheme.typography.labelLarge)
                                         }
 
                                         if (hasCustomPhoto) {
                                             TextButton(
                                                 onClick = { viewModel.removeCustomAvatar() },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                                 colors = ButtonDefaults.textButtonColors(
                                                     contentColor = MaterialTheme.colorScheme.error
                                                 ),
                                                 modifier = Modifier
-                                                    .heightIn(min = 48.dp)
+                                                    .heightIn(min = 34.dp)
                                                     .testTag("remove_photo_button")
                                             ) {
                                                 Icon(
                                                     imageVector = AppIcons.DeleteOutline,
                                                     contentDescription = "Remove custom photo",
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(15.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text("Reset", style = MaterialTheme.typography.labelLarge)
@@ -362,10 +366,11 @@ fun ProfileScreen(
 
                             Button(
                                 onClick = { viewModel.saveProfileDetails(nameInput, bioInput) },
-                                shape = RoundedCornerShape(14.dp),
+                                enabled = hasUnsavedProfileChanges,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .height(42.dp)
                                     .testTag("save_profile_button")
                             ) {
                                 Icon(
@@ -375,7 +380,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Save Profile",
+                                    text = if (hasUnsavedProfileChanges) "Save Changes" else "Saved",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -384,17 +389,17 @@ fun ProfileScreen(
                     }
                 }
 
-                // Customization Card (Theme, Sort Order, Compact Cards)
+                // Customization Card (Theme & Sort Order)
                 item(key = "customization_card") {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 text = "Appearance & Layout",
@@ -403,7 +408,7 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "App Theme",
                                     style = MaterialTheme.typography.labelLarge,
@@ -413,7 +418,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     ThemeMode.entries.forEach { mode ->
                                         val modeIcon = when (mode) {
@@ -429,7 +434,7 @@ fun ProfileScreen(
                                                 Icon(
                                                     imageVector = modeIcon,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(15.dp)
                                                 )
                                             },
                                             colors = FilterChipDefaults.filterChipColors(
@@ -438,7 +443,7 @@ fun ProfileScreen(
                                                 selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                                             ),
                                             modifier = Modifier
-                                                .heightIn(min = 48.dp)
+                                                .height(36.dp)
                                                 .testTag("theme_${mode.name.lowercase()}")
                                         )
                                     }
@@ -447,7 +452,7 @@ fun ProfileScreen(
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -456,7 +461,7 @@ fun ProfileScreen(
                                         imageVector = AppIcons.Sort,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Default Account Sort",
@@ -468,7 +473,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     SortOrder.entries.forEach { order ->
                                         val sortIcon = when (order) {
@@ -484,7 +489,7 @@ fun ProfileScreen(
                                                 Icon(
                                                     imageVector = sortIcon,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(15.dp)
                                                 )
                                             },
                                             colors = FilterChipDefaults.filterChipColors(
@@ -493,38 +498,11 @@ fun ProfileScreen(
                                                 selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                                             ),
                                             modifier = Modifier
-                                                .heightIn(min = 48.dp)
+                                                .height(36.dp)
                                                 .testTag("sort_${order.name.lowercase()}")
                                         )
                                     }
                                 }
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Compact account cards",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Show more shops and people on screen",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Switch(
-                                    checked = profile.compactCards,
-                                    onCheckedChange = viewModel::setCompactCards,
-                                    modifier = Modifier.testTag("compact_cards_switch")
-                                )
                             }
                         }
                     }
@@ -533,14 +511,14 @@ fun ProfileScreen(
                 // Google Drive AppData Auto-Backup & Restore Card
                 item(key = "google_drive_backup_card") {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -568,10 +546,10 @@ fun ProfileScreen(
                                 Button(
                                     onClick = { startGoogleConnect(accountEmail = null) },
                                     enabled = !isBusy,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(48.dp)
+                                        .height(42.dp)
                                         .testTag("google_sign_in_button")
                                 ) {
                                     if (isConnecting || isCheckingDrive) {
@@ -629,10 +607,10 @@ fun ProfileScreen(
                                     Button(
                                         onClick = { startGoogleConnect(accountEmail = profile.googleEmail) },
                                         enabled = !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
+                                            .height(42.dp)
                                             .testTag("reconnect_drive_button")
                                     ) {
                                         Text(
@@ -645,30 +623,30 @@ fun ProfileScreen(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Button(
                                         onClick = { viewModel.backupNow() },
                                         enabled = !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(48.dp)
+                                            .height(42.dp)
                                             .testTag("backup_now_button")
                                     ) {
                                         if (backupState is BackupState.BackingUp) {
                                             CircularProgressIndicator(
                                                 color = MaterialTheme.colorScheme.onPrimary,
                                                 strokeWidth = 2.dp,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         } else {
                                             Icon(
                                                 imageVector = AppIcons.Sync,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Spacer(modifier = Modifier.width(5.dp))
                                             Text("Back up now", style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
@@ -676,15 +654,15 @@ fun ProfileScreen(
                                     OutlinedButton(
                                         onClick = { viewModel.checkForRestore() },
                                         enabled = !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .height(42.dp)
                                             .testTag("restore_backup_button")
                                     ) {
                                         if (isCheckingDrive || backupState is BackupState.Restoring) {
                                             CircularProgressIndicator(
                                                 strokeWidth = 2.dp,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         } else {
                                             Text("Restore", style = MaterialTheme.typography.labelLarge)
@@ -695,14 +673,14 @@ fun ProfileScreen(
                                 OutlinedButton(
                                     onClick = { viewModel.disconnectGoogle() },
                                     enabled = !isBusy,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         contentColor = MaterialTheme.colorScheme.error
                                     ),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(48.dp)
+                                        .height(42.dp)
                                         .testTag("sign_out_button")
                                 ) {
                                     Icon(

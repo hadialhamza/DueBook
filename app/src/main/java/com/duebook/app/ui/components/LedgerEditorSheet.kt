@@ -46,7 +46,7 @@ import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerCategory
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.util.ExpressionEvaluator
-import com.duebook.app.util.Formatters
+import com.duebook.app.util.Money
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +57,7 @@ fun LedgerEditorSheet(
     onSave: (
         name: String,
         category: LedgerCategory,
-        openingDue: Double,
+        openingDuePaisa: Long,
         phone: String?,
         address: String?,
         note: String?
@@ -66,10 +66,10 @@ fun LedgerEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var name by remember { mutableStateOf(editingLedger?.name.orEmpty()) }
-    var category by remember { mutableStateOf(editingLedger?.categoryEnum ?: LedgerCategory.SHOP) }
+    var category by remember { mutableStateOf(editingLedger?.category ?: LedgerCategory.SHOP) }
     var openingDueInput by remember {
         mutableStateOf(
-            editingLedger?.openingDue?.takeIf { it > 0.0 }?.let { Formatters.formatNumberPlain(it) }.orEmpty()
+            editingLedger?.openingDuePaisa?.takeIf { it > 0L }?.let { Money.formatPlain(it) }.orEmpty()
         )
     }
     var phone by remember { mutableStateOf(editingLedger?.phone.orEmpty()) }
@@ -77,18 +77,15 @@ fun LedgerEditorSheet(
     var note by remember { mutableStateOf(editingLedger?.note.orEmpty()) }
 
     val evalOpening = remember(openingDueInput) { ExpressionEvaluator.evaluate(openingDueInput) }
-    val openingValue = if (openingDueInput.isBlank()) 0.0 else evalOpening.value
+    val openingPaisa = if (openingDueInput.isBlank()) 0L else evalOpening.amountPaisa
     val isNameValid = name.trim().length in 1..DueBookRepository.MAX_NAME_LENGTH
-    val isOpeningValid = openingValue != null &&
-        !evalOpening.isIncomplete &&
-        openingValue >= 0.0 &&
-        openingValue <= DueBookRepository.MAX_SINGLE_AMOUNT
+    val isOpeningValid = openingDueInput.isBlank() || evalOpening.isNonNegativeValid
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
         Column(
             modifier = Modifier
@@ -96,9 +93,9 @@ fun LedgerEditorSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = if (editingLedger == null) "New Ledger Account" else "Edit Ledger Account",
@@ -140,10 +137,10 @@ fun LedgerEditorSheet(
                                 Icon(
                                     imageVector = cat.icon(),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                             },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.height(36.dp)
                         )
                     }
                 }
@@ -166,13 +163,13 @@ fun LedgerEditorSheet(
                             Text(evalOpening.error, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && evalOpening.isIncomplete ->
                             Text("Finish or clear the trailing operator", color = MaterialTheme.colorScheme.error)
-                        openingDueInput.isNotBlank() && openingValue != null && openingValue < 0.0 ->
+                        openingDueInput.isNotBlank() && openingPaisa != null && openingPaisa < 0L ->
                             Text("Previous due cannot be negative", color = MaterialTheme.colorScheme.error)
-                        openingDueInput.isNotBlank() && openingValue != null && openingValue > DueBookRepository.MAX_SINGLE_AMOUNT ->
+                        openingDueInput.isNotBlank() && openingPaisa != null && openingPaisa > Money.MAX_SINGLE_AMOUNT_PAISA ->
                             Text("Amount is too large", color = MaterialTheme.colorScheme.error)
-                        openingDueInput.isNotBlank() && evalOpening.hasOperators && openingValue != null ->
+                        openingDueInput.isNotBlank() && evalOpening.hasOperators && openingPaisa != null ->
                             Text(
-                                "= ${Formatters.formatAmount(openingValue)}",
+                                "= ${Money.formatAmount(openingPaisa)}",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -237,21 +234,21 @@ fun LedgerEditorSheet(
 
             Button(
                 onClick = {
-                    val safeOpening = openingValue ?: return@Button
+                    val safeOpeningPaisa = openingPaisa ?: return@Button
                     onSave(
                         name.trim(),
                         category,
-                        safeOpening,
+                        safeOpeningPaisa,
                         phone.trim().ifEmpty { null },
                         address.trim().ifEmpty { null },
                         note.trim().ifEmpty { null }
                     )
                 },
                 enabled = isNameValid && isOpeningValid && !isSaving,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(44.dp)
                     .testTag("save_ledger_button")
             ) {
                 if (isSaving) {

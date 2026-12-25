@@ -1,9 +1,15 @@
 package com.duebook.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +52,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.duebook.app.R
+import com.duebook.app.model.BalanceStatus
 import com.duebook.app.model.EntryFilter
 import com.duebook.app.model.EntryType
 import com.duebook.app.model.Ledger
@@ -86,6 +95,7 @@ import com.duebook.app.ui.theme.MoneyCardStyle
 import com.duebook.app.ui.theme.MoneyExprStyle
 import com.duebook.app.ui.viewmodel.LedgerDetailViewModel
 import com.duebook.app.util.Formatters
+import com.duebook.app.util.Money
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,7 +111,7 @@ fun LedgerDetailScreen(
     val entriesState by viewModel.entriesState.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
+    val snackbarEvent by viewModel.snackbarEvent.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showMenu by remember { mutableStateOf(false) }
@@ -110,10 +120,17 @@ fun LedgerDetailScreen(
     var activeEntryType by remember { mutableStateOf<EntryType?>(null) }
     var editingEntry by remember { mutableStateOf<LedgerEntry?>(null) }
 
-    LaunchedEffect(message) {
-        val current = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(current)
-        viewModel.clearMessage()
+    LaunchedEffect(snackbarEvent?.id) {
+        val current = snackbarEvent ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = current.message,
+            actionLabel = current.actionLabel,
+            duration = if (current.isUndoDelete) SnackbarDuration.Long else SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed && current.isUndoDelete) {
+            viewModel.undoDeleteEntry()
+        }
+        viewModel.clearSnackbarEvent()
     }
 
     val currentLedger = (ledgerState as? UiState.Success)?.data
@@ -124,6 +141,7 @@ fun LedgerDetailScreen(
         snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                expandedHeight = 52.dp,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
@@ -148,7 +166,7 @@ fun LedgerDetailScreen(
                         )
                         currentLedger?.let {
                             Text(
-                                text = it.categoryEnum.label,
+                                text = it.category.label,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -244,8 +262,8 @@ fun LedgerDetailScreen(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = { activeEntryType = EntryType.DUE },
@@ -253,18 +271,19 @@ fun LedgerDetailScreen(
                                     containerColor = finance.dueActionBg,
                                     contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(42.dp)
                                     .testTag("add_due_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = stringResource(R.string.add_due),
                                     style = MaterialTheme.typography.labelLarge,
@@ -280,18 +299,19 @@ fun LedgerDetailScreen(
                                     containerColor = finance.paidActionBg,
                                     contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(42.dp)
                                     .testTag("record_payment_button")
                             ) {
                                 Icon(
                                     imageVector = AppIcons.Payments,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = stringResource(R.string.record_payment),
                                     style = MaterialTheme.typography.labelLarge,
@@ -356,11 +376,14 @@ fun LedgerDetailScreen(
                             }
                         }
                     } else {
+                        val runningBalances = remember(ledger.openingDuePaisa, allEntries) {
+                            ledger.computeRunningBalances(allEntries)
+                        }
                         val filteredEntries = remember(allEntries, selectedFilter) {
                             when (selectedFilter) {
                                 EntryFilter.ALL -> allEntries
-                                EntryFilter.DUE -> allEntries.filter { it.entryTypeEnum == EntryType.DUE }
-                                EntryFilter.PAYMENT -> allEntries.filter { it.entryTypeEnum == EntryType.PAYMENT }
+                                EntryFilter.DUE -> allEntries.filter { it.type == EntryType.DUE }
+                                EntryFilter.PAYMENT -> allEntries.filter { it.type == EntryType.PAYMENT }
                             }
                         }
                         val groupedByDate = remember(filteredEntries) {
@@ -372,15 +395,18 @@ fun LedgerDetailScreen(
                                 .widthIn(max = 600.dp)
                                 .fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = 24.dp
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = 4.dp,
+                                bottom = 18.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             item(key = "breakdown_card") {
-                                AccountBreakdownCard(ledger = ledger)
+                                AccountBreakdownCard(
+                                    ledger = ledger,
+                                    onPhoneCopied = { viewModel.showMessage("Phone number copied") }
+                                )
                             }
 
                             item(key = "entry_filters") {
@@ -393,8 +419,8 @@ fun LedgerDetailScreen(
                                     EntryFilter.entries.forEach { filter ->
                                         val count = when (filter) {
                                             EntryFilter.ALL -> allEntries.size
-                                            EntryFilter.DUE -> allEntries.count { it.entryTypeEnum == EntryType.DUE }
-                                            EntryFilter.PAYMENT -> allEntries.count { it.entryTypeEnum == EntryType.PAYMENT }
+                                            EntryFilter.DUE -> allEntries.count { it.type == EntryType.DUE }
+                                            EntryFilter.PAYMENT -> allEntries.count { it.type == EntryType.PAYMENT }
                                         }
                                         val filterIcon = when (filter) {
                                             EntryFilter.ALL -> AppIcons.ViewList
@@ -408,7 +434,7 @@ fun LedgerDetailScreen(
                                                 Icon(
                                                     imageVector = filterIcon,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             },
                                             label = { Text("${filter.label} ($count)") },
@@ -417,7 +443,7 @@ fun LedgerDetailScreen(
                                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                                             ),
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            modifier = Modifier.height(36.dp)
                                         )
                                     }
                                 }
@@ -486,6 +512,16 @@ fun LedgerDetailScreen(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         textAlign = TextAlign.Center
                                                     )
+                                                    if (allEntries.isNotEmpty() && selectedFilter != EntryFilter.ALL) {
+                                                        TextButton(
+                                                            onClick = { viewModel.onFilterSelected(EntryFilter.ALL) },
+                                                            modifier = Modifier
+                                                                .height(36.dp)
+                                                                .testTag("show_all_entries_button")
+                                                        ) {
+                                                            Text("Show All")
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -505,6 +541,7 @@ fun LedgerDetailScreen(
                                             ) { entry ->
                                                 EntryRowCard(
                                                     entry = entry,
+                                                    runningBalancePaisa = runningBalances[entry.id],
                                                     onClick = { editingEntry = entry }
                                                 )
                                             }
@@ -521,14 +558,14 @@ fun LedgerDetailScreen(
 
     if (currentLedger != null && activeEntryType != null) {
         CalculatorAmountSheet(
-            currentDueBalance = currentLedger.currentBalance,
+            ledger = currentLedger,
             initialType = activeEntryType!!,
             isSaving = isSaving,
             onDismiss = { activeEntryType = null },
-            onSave = { type, amount, expression, note, dateMillis ->
+            onSave = { type, amountPaisa, expression, note, dateMillis ->
                 viewModel.addEntry(
                     type = type,
-                    amount = amount,
+                    amountPaisa = amountPaisa,
                     expression = expression,
                     note = note,
                     entryDateMillis = dateMillis,
@@ -541,16 +578,16 @@ fun LedgerDetailScreen(
     if (currentLedger != null && editingEntry != null) {
         val target = editingEntry!!
         CalculatorAmountSheet(
-            currentDueBalance = currentLedger.currentBalance,
-            initialType = target.entryTypeEnum,
+            ledger = currentLedger,
+            initialType = target.type,
             editingEntry = target,
             isSaving = isSaving,
             onDismiss = { editingEntry = null },
-            onSave = { type, amount, expression, note, dateMillis ->
+            onSave = { type, amountPaisa, expression, note, dateMillis ->
                 viewModel.updateEntry(
                     entryId = target.id,
                     newType = type,
-                    newAmount = amount,
+                    newAmountPaisa = amountPaisa,
                     newExpression = expression,
                     newNote = note,
                     newDateMillis = dateMillis,
@@ -571,11 +608,11 @@ fun LedgerDetailScreen(
             editingLedger = currentLedger,
             isSaving = isSaving,
             onDismiss = { showEditLedgerSheet = false },
-            onSave = { name, category, openingDue, phone, address, note ->
+            onSave = { name, category, openingDuePaisa, phone, address, note ->
                 viewModel.updateLedger(
                     name = name,
                     category = category,
-                    openingDue = openingDue,
+                    openingDuePaisa = openingDuePaisa,
                     phone = phone,
                     address = address,
                     note = note,
@@ -618,51 +655,55 @@ fun LedgerDetailScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AccountBreakdownCard(ledger: Ledger) {
+private fun AccountBreakdownCard(
+    ledger: Ledger,
+    onPhoneCopied: () -> Unit
+) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
-    val balance = ledger.currentBalance
-    val hasDue = balance > 0.004
-    val isAdvance = balance < -0.004
-    val balanceColor = when {
-        hasDue -> finance.dueText
-        isAdvance -> finance.paidText
-        else -> MaterialTheme.colorScheme.onSurface
+    val balancePaisa = ledger.currentBalancePaisa
+    val status = ledger.balanceStatus
+    val balanceColor = when (status) {
+        BalanceStatus.DUE -> finance.dueText
+        BalanceStatus.ADVANCE -> finance.paidText
+        BalanceStatus.SETTLED -> MaterialTheme.colorScheme.onSurface
     }
-    val balanceContainer = when {
-        hasDue -> finance.dueContainer
-        isAdvance -> finance.paidContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val balanceContainer = when (status) {
+        BalanceStatus.DUE -> finance.dueContainer
+        BalanceStatus.ADVANCE -> finance.paidContainer
+        BalanceStatus.SETTLED -> MaterialTheme.colorScheme.surfaceVariant
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Current balance highlight strip
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = balanceContainer
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
                         Text(
-                            text = when {
-                                hasDue -> "Current Due"
-                                isAdvance -> "Advance Paid"
-                                else -> "All Paid"
+                            text = when (status) {
+                                BalanceStatus.DUE -> "Current Due"
+                                BalanceStatus.ADVANCE -> "Advance Paid"
+                                BalanceStatus.SETTLED -> "All Paid"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             color = balanceColor
@@ -674,7 +715,7 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                         )
                     }
                     Text(
-                        text = Formatters.formatAmount(abs(balance)),
+                        text = Money.formatAmount(abs(balancePaisa)),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
@@ -684,26 +725,26 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                 }
             }
 
-            // Three automatic calculation columns
+            // Three exact SQL-aggregated calculation columns
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BreakdownStatColumn(
                     label = stringResource(R.string.opening_due),
-                    value = Formatters.formatAmount(ledger.openingDue),
+                    value = Money.formatAmount(ledger.openingDuePaisa),
                     valueColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 BreakdownStatColumn(
                     label = stringResource(R.string.total_due_added),
-                    value = Formatters.formatAmount(ledger.totalDueAdded),
+                    value = Money.formatAmount(ledger.totalDueAddedPaisa),
                     valueColor = finance.dueText,
                     modifier = Modifier.weight(1f)
                 )
                 BreakdownStatColumn(
                     label = stringResource(R.string.total_paid),
-                    value = Formatters.formatAmount(ledger.totalPaid),
+                    value = Money.formatAmount(ledger.totalPaidPaisa),
                     valueColor = finance.paidText,
                     modifier = Modifier.weight(1f)
                 )
@@ -713,20 +754,40 @@ private fun AccountBreakdownCard(ledger: Ledger) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (!ledger.phone.isNullOrBlank()) {
+                        val phoneNumber = ledger.phone
                         Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .combinedClickable(
+                                    onClick = {
+                                        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber"))
+                                        try {
+                                            context.startActivity(dialIntent)
+                                        } catch (_: Exception) {
+                                            // No dialer available
+                                        }
+                                    },
+                                    onLongClick = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        clipboard?.setPrimaryClip(ClipData.newPlainText("Phone", phoneNumber))
+                                        onPhoneCopied()
+                                    }
+                                )
+                                .padding(horizontal = 4.dp, vertical = 3.dp)
+                                .testTag("ledger_phone_row"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Phone,
-                                contentDescription = "Phone number",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = "Call or long-press to copy phone number",
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = ledger.phone,
+                                text = phoneNumber,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -770,12 +831,12 @@ private fun BreakdownStatColumn(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Text(
                 text = label,
@@ -801,34 +862,36 @@ private fun BreakdownStatColumn(
 @Composable
 private fun EntryRowCard(
     entry: LedgerEntry,
+    runningBalancePaisa: Long?,
     onClick: () -> Unit
 ) {
     val finance = LocalFinanceColors.current
-    val isDue = entry.entryTypeEnum == EntryType.DUE
+    val isDue = entry.type == EntryType.DUE
     val accent = if (isDue) finance.dueText else finance.paidText
     val container = if (isDue) finance.dueContainer else finance.paidContainer
+    val timeLabel = remember(entry.entryDateMillis) { Formatters.formatTime(entry.entryDateMillis) }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .testTag("entry_row_${entry.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(container),
                 contentAlignment = Alignment.Center
             ) {
@@ -836,13 +899,13 @@ private fun EntryRowCard(
                     imageVector = if (isDue) AppIcons.ArrowUpward else AppIcons.ArrowDownward,
                     contentDescription = if (isDue) "Due expense" else "Payment recorded",
                     tint = accent,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
                     text = entry.note?.takeIf { it.isNotBlank() }
@@ -861,10 +924,10 @@ private fun EntryRowCard(
                             imageVector = AppIcons.Calculate,
                             contentDescription = "Calculation expression",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = entry.expression,
+                            text = if (timeLabel.isNotEmpty()) "${entry.expression} • $timeLabel" else entry.expression,
                             style = MoneyExprStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -872,20 +935,46 @@ private fun EntryRowCard(
                         )
                     }
                 } else {
+                    val subtitle = buildString {
+                        append(if (isDue) "Added to due" else "Paid & deducted")
+                        if (timeLabel.isNotEmpty()) {
+                            append(" • ")
+                            append(timeLabel)
+                        }
+                    }
                     Text(
-                        text = if (isDue) "Added to due" else "Paid & deducted",
+                        text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Text(
-                text = (if (isDue) "+" else "−") + Formatters.formatAmount(entry.amount),
-                style = MoneyCardStyle,
-                color = accent,
-                maxLines = 1
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = (if (isDue) "+" else "−") + Money.formatAmount(entry.amountPaisa),
+                    style = MoneyCardStyle,
+                    color = accent,
+                    maxLines = 1
+                )
+                if (runningBalancePaisa != null) {
+                    val balLabel = when {
+                        runningBalancePaisa > 0L -> "Bal: ${Money.formatAmount(runningBalancePaisa)}"
+                        runningBalancePaisa < 0L -> "Adv: ${Money.formatAmount(abs(runningBalancePaisa))}"
+                        else -> "Settled"
+                    }
+                    Text(
+                        text = balLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

@@ -64,8 +64,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.duebook.app.R
+import com.duebook.app.model.BackupDotStatus
+import com.duebook.app.model.BalanceStatus
 import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerFilter
+import com.duebook.app.model.LedgerSummary
 import com.duebook.app.model.SortOrder
 import com.duebook.app.model.UiState
 import com.duebook.app.ui.components.AppIcons
@@ -79,6 +82,7 @@ import com.duebook.app.ui.theme.MoneyCardStyle
 import com.duebook.app.ui.theme.MoneyHeroStyle
 import com.duebook.app.ui.viewmodel.HomeViewModel
 import com.duebook.app.util.Formatters
+import com.duebook.app.util.Money
 import kotlin.math.abs
 
 @Composable
@@ -92,6 +96,7 @@ fun HomeScreen(
 ) {
     val ledgersState by viewModel.ledgersState.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val backupState by viewModel.backupState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isSearchExpanded by viewModel.isSearchExpanded.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
@@ -108,6 +113,15 @@ fun HomeScreen(
     }
 
     val effectiveDisplayName = profile.displayName.ifBlank { googleDisplayName }
+    val finance = LocalFinanceColors.current
+    val backupDotStatus = remember(profile, backupState) {
+        BackupDotStatus.resolve(profile, backupState)
+    }
+    val backupDotColor = when (backupDotStatus) {
+        BackupDotStatus.CONNECTED -> finance.paidText
+        BackupDotStatus.PENDING -> Color(0xFFF59E0B)
+        BackupDotStatus.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -117,15 +131,15 @@ fun HomeScreen(
                 onClick = { showCreateSheet = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(46.dp)
                     .testTag("new_account_fab")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.new_account),
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -145,29 +159,29 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Image(
                             painter = painterResource(R.drawable.img_duebook_logo),
                             contentDescription = stringResource(R.string.app_name),
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(36.dp)
                         )
 
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -183,23 +197,39 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                    Surface(
-                        onClick = onOpenProfile,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("profile_button")
+                    Box(
+                        modifier = Modifier.size(42.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        ProfileAvatar(
-                            customAvatarPath = profile.customAvatarPath,
-                            googlePhotoUrl = googlePhotoUrl,
-                            displayName = effectiveDisplayName,
-                            fallbackEmail = googleEmail,
-                            modifier = Modifier.fillMaxSize()
+                        Surface(
+                            onClick = onOpenProfile,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("profile_button")
+                        ) {
+                            ProfileAvatar(
+                                customAvatarPath = profile.customAvatarPath,
+                                googlePhotoUrl = googlePhotoUrl,
+                                displayName = effectiveDisplayName,
+                                fallbackEmail = googleEmail,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(1.5.dp)
+                                .clip(CircleShape)
+                                .background(backupDotColor)
+                                .testTag("backup_status_dot")
                         )
                     }
                 }
@@ -247,19 +277,19 @@ fun HomeScreen(
                             val filtered = allLedgers.filter { ledger ->
                                 val matchesQuery = q.isEmpty() ||
                                     ledger.name.lowercase().contains(q) ||
-                                    ledger.categoryEnum.label.lowercase().contains(q) ||
+                                    ledger.category.label.lowercase().contains(q) ||
                                     (ledger.address?.lowercase()?.contains(q) == true) ||
                                     (ledger.note?.lowercase()?.contains(q) == true)
                                 val matchesFilter = when (selectedFilter) {
                                     LedgerFilter.ALL -> true
-                                    LedgerFilter.HAS_DUE -> ledger.currentBalance > 0.004
-                                    LedgerFilter.SETTLED -> ledger.currentBalance <= 0.004
+                                    LedgerFilter.HAS_DUE -> ledger.balanceStatus == BalanceStatus.DUE
+                                    LedgerFilter.SETTLED -> ledger.balanceStatus != BalanceStatus.DUE
                                 }
                                 matchesQuery && matchesFilter
                             }
                             when (profile.sortOrder) {
                                 SortOrder.HIGHEST_DUE -> filtered.sortedWith(
-                                    compareByDescending<Ledger> { it.currentBalance }.thenByDescending { it.updatedAtMillis }
+                                    compareByDescending<Ledger> { it.currentBalancePaisa }.thenByDescending { it.updatedAtMillis }
                                 )
                                 SortOrder.RECENT -> filtered.sortedByDescending { it.updatedAtMillis }
                                 SortOrder.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
@@ -269,11 +299,11 @@ fun HomeScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
-                                bottom = 92.dp
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 80.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(if (profile.compactCards) 8.dp else 12.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             item(key = "hero_summary") {
                                 TotalDueHeroCard(ledgers = allLedgers)
@@ -288,20 +318,20 @@ fun HomeScreen(
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 LedgerFilter.entries.forEach { filter ->
                                                     val count = when (filter) {
                                                         LedgerFilter.ALL -> allLedgers.size
-                                                        LedgerFilter.HAS_DUE -> allLedgers.count { it.currentBalance > 0.004 }
-                                                        LedgerFilter.SETTLED -> allLedgers.count { it.currentBalance <= 0.004 }
+                                                        LedgerFilter.HAS_DUE -> allLedgers.count { it.balanceStatus == BalanceStatus.DUE }
+                                                        LedgerFilter.SETTLED -> allLedgers.count { it.balanceStatus != BalanceStatus.DUE }
                                                     }
                                                     val filterIcon = when (filter) {
                                                         LedgerFilter.ALL -> AppIcons.ViewList
@@ -315,7 +345,7 @@ fun HomeScreen(
                                                             Icon(
                                                                 imageVector = filterIcon,
                                                                 contentDescription = null,
-                                                                modifier = Modifier.size(16.dp)
+                                                                modifier = Modifier.size(14.dp)
                                                             )
                                                         },
                                                         label = { Text("${filter.label} ($count)") },
@@ -325,14 +355,14 @@ fun HomeScreen(
                                                             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                                                         ),
                                                         modifier = Modifier
-                                                            .heightIn(min = 48.dp)
+                                                            .height(36.dp)
                                                             .testTag("filter_${filter.name.lowercase()}")
                                                     )
                                                 }
                                             }
 
                                             Surface(
-                                                shape = RoundedCornerShape(14.dp),
+                                                shape = RoundedCornerShape(10.dp),
                                                 color = if (isSearchExpanded) {
                                                     MaterialTheme.colorScheme.primaryContainer
                                                 } else {
@@ -350,7 +380,7 @@ fun HomeScreen(
                                                 IconButton(
                                                     onClick = viewModel::toggleSearchExpanded,
                                                     modifier = Modifier
-                                                        .size(48.dp)
+                                                        .size(36.dp)
                                                         .testTag("search_toggle_button")
                                                 ) {
                                                     Icon(
@@ -361,7 +391,7 @@ fun HomeScreen(
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
                                                         },
-                                                        modifier = Modifier.size(20.dp)
+                                                        modifier = Modifier.size(18.dp)
                                                     )
                                                 }
                                             }
@@ -455,7 +485,6 @@ fun HomeScreen(
                                 ) { ledger ->
                                     LedgerCard(
                                         ledger = ledger,
-                                        compact = profile.compactCards,
                                         onClick = { onOpenLedger(ledger.id) }
                                     )
                                 }
@@ -471,11 +500,11 @@ fun HomeScreen(
         LedgerEditorSheet(
             isSaving = isSaving,
             onDismiss = { showCreateSheet = false },
-            onSave = { name, category, openingDue, phone, address, note ->
+            onSave = { name, category, openingDuePaisa, phone, address, note ->
                 viewModel.createLedger(
                     name = name,
                     category = category,
-                    openingDue = openingDue,
+                    openingDuePaisa = openingDuePaisa,
                     phone = phone,
                     address = address,
                     note = note,
@@ -492,23 +521,20 @@ fun HomeScreen(
 @Composable
 private fun TotalDueHeroCard(ledgers: List<Ledger>) {
     val finance = LocalFinanceColors.current
-    val totalDue = remember(ledgers) { ledgers.sumOf { it.currentBalance.coerceAtLeast(0.0) } }
-    val totalBilled = remember(ledgers) { ledgers.sumOf { it.openingDue + it.totalDueAdded } }
-    val totalPaid = remember(ledgers) { ledgers.sumOf { it.totalPaid } }
-    val accountsWithDue = remember(ledgers) { ledgers.count { it.currentBalance > 0.004 } }
+    val summary = remember(ledgers) { LedgerSummary.from(ledgers) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(finance.heroStart, finance.heroEnd)
                 )
             )
-            .padding(20.dp)
+            .padding(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -524,7 +550,7 @@ private fun TotalDueHeroCard(ledgers: List<Ledger>) {
                     color = Color.White.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "$accountsWithDue active",
+                        text = "${summary.activeAccountsCount} active",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -533,7 +559,7 @@ private fun TotalDueHeroCard(ledgers: List<Ledger>) {
             }
 
             Text(
-                text = Formatters.formatAmount(totalDue),
+                text = Money.formatAmount(summary.totalDuePaisa),
                 style = MoneyHeroStyle,
                 color = Color.White,
                 maxLines = 1,
@@ -542,16 +568,16 @@ private fun TotalDueHeroCard(ledgers: List<Ledger>) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HeroMiniStat(
                     label = "Total Billed",
-                    value = Formatters.formatAmount(totalBilled),
+                    value = Money.formatAmount(summary.totalBilledPaisa),
                     modifier = Modifier.weight(1f)
                 )
                 HeroMiniStat(
                     label = "Total Paid",
-                    value = Formatters.formatAmount(totalPaid),
+                    value = Money.formatAmount(summary.totalPaidPaisa),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -567,12 +593,12 @@ private fun HeroMiniStat(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = Color.White.copy(alpha = 0.14f)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Text(
                 text = label,
@@ -596,75 +622,73 @@ private fun HeroMiniStat(
 @Composable
 private fun LedgerCard(
     ledger: Ledger,
-    compact: Boolean,
     onClick: () -> Unit
 ) {
     val finance = LocalFinanceColors.current
-    val balance = ledger.currentBalance
-    val hasDue = balance > 0.004
-    val isAdvance = balance < -0.004
+    val balancePaisa = ledger.currentBalancePaisa
+    val status = ledger.balanceStatus
 
-    val amountColor = when {
-        hasDue -> finance.dueText
-        isAdvance -> finance.paidText
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    val amountColor = when (status) {
+        BalanceStatus.DUE -> finance.dueText
+        BalanceStatus.ADVANCE -> finance.paidText
+        BalanceStatus.SETTLED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val statusText = when {
-        hasDue -> "Due"
-        isAdvance -> "Advance"
-        else -> "Paid"
+    val statusText = when (status) {
+        BalanceStatus.DUE -> "Due"
+        BalanceStatus.ADVANCE -> "Advance"
+        BalanceStatus.SETTLED -> "Paid"
     }
-    val iconBg = when {
-        hasDue -> finance.dueContainer
-        isAdvance -> finance.paidContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val iconBg = when (status) {
+        BalanceStatus.DUE -> finance.dueContainer
+        BalanceStatus.ADVANCE -> finance.paidContainer
+        BalanceStatus.SETTLED -> MaterialTheme.colorScheme.surfaceVariant
     }
 
     Surface(
-        shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 14.dp else 18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .testTag("ledger_card_${ledger.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (compact) 40.dp else 46.dp)
-                    .clip(RoundedCornerShape(if (compact) 12.dp else 14.dp))
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = ledger.categoryEnum.icon(),
-                    contentDescription = ledger.categoryEnum.label,
+                    imageVector = ledger.category.icon(),
+                    contentDescription = ledger.category.label,
                     tint = amountColor,
-                    modifier = Modifier.size(if (compact) 20.dp else 22.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
                     text = ledger.name,
-                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 val meta = buildString {
-                    append(ledger.categoryEnum.label)
+                    append(ledger.category.label)
                     if (!ledger.address.isNullOrBlank()) {
                         append("  •  ")
                         append(ledger.address)
@@ -684,7 +708,7 @@ private fun LedgerCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = Formatters.formatAmount(abs(balance)),
+                    text = Money.formatAmount(abs(balancePaisa)),
                     style = MoneyCardStyle,
                     color = amountColor,
                     maxLines = 1

@@ -1,12 +1,9 @@
 package com.duebook.app.util
 
-import com.duebook.app.model.BDT_SYMBOL
+import com.duebook.app.model.BalanceStatus
 import com.duebook.app.model.EntryType
 import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerEntry
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -14,33 +11,13 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
 
+/**
+ * Date/time formatting, Material DatePicker timezone helpers, and shareable summary builder.
+ * Monetary formatting lives exclusively in [Money].
+ */
 object Formatters {
 
     private const val SHARE_ENTRY_LIMIT = 10
-
-    fun formatAmount(amount: Double, showSign: Boolean = false): String {
-        val safe = if (amount.isFinite()) ExpressionEvaluator.roundToCents(amount) else 0.0
-        val decimal = BigDecimal.valueOf(abs(safe)).setScale(2, RoundingMode.HALF_UP)
-        val isWhole = decimal.remainder(BigDecimal.ONE).compareTo(BigDecimal.ZERO) == 0
-
-        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
-            minimumFractionDigits = if (isWhole) 0 else 2
-            maximumFractionDigits = 2
-        }
-        val formatted = formatter.format(decimal)
-        val sign = when {
-            safe < -0.004 -> "-"
-            showSign && safe > 0.004 -> "+"
-            else -> ""
-        }
-        return "$sign$BDT_SYMBOL $formatted"
-    }
-
-    fun formatNumberPlain(amount: Double): String {
-        val safe = if (amount.isFinite()) ExpressionEvaluator.roundToCents(amount) else 0.0
-        val decimal = BigDecimal.valueOf(safe).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
-        return decimal.toPlainString()
-    }
 
     /**
      * Converts a local timestamp to UTC midnight epoch millis for Material3 DatePicker.
@@ -98,6 +75,11 @@ object Formatters {
         return SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(millis))
     }
 
+    fun formatTime(millis: Long): String {
+        if (millis <= 0L) return ""
+        return SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
+    }
+
     fun formatRelativeSync(millis: Long): String {
         if (millis <= 0L) return "Not backed up yet"
         val timeFmt = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
@@ -117,7 +99,7 @@ object Formatters {
     fun buildShareSummary(ledger: Ledger, entries: List<LedgerEntry>): String {
         val sb = StringBuilder()
         sb.appendLine("DueBook Summary: ${ledger.name}")
-        sb.appendLine("Category: ${ledger.categoryEnum.label}")
+        sb.appendLine("Category: ${ledger.category.label}")
         if (!ledger.phone.isNullOrBlank()) {
             sb.appendLine("Phone: ${ledger.phone}")
         }
@@ -125,13 +107,13 @@ object Formatters {
             sb.appendLine("Address: ${ledger.address}")
         }
         sb.appendLine("------------------------")
-        sb.appendLine("Previous Due: ${formatAmount(ledger.openingDue)}")
-        sb.appendLine("Due Added: ${formatAmount(ledger.totalDueAdded)}")
-        sb.appendLine("Total Paid: ${formatAmount(ledger.totalPaid)}")
-        val balanceLabel = when {
-            ledger.currentBalance > 0.004 -> "Current Due: ${formatAmount(ledger.currentBalance)}"
-            ledger.currentBalance < -0.004 -> "Advance Balance: ${formatAmount(abs(ledger.currentBalance))}"
-            else -> "Status: Settled (${formatAmount(0.0)})"
+        sb.appendLine("Previous Due: ${Money.formatAmount(ledger.openingDuePaisa)}")
+        sb.appendLine("Due Added: ${Money.formatAmount(ledger.totalDueAddedPaisa)}")
+        sb.appendLine("Total Paid: ${Money.formatAmount(ledger.totalPaidPaisa)}")
+        val balanceLabel = when (ledger.balanceStatus) {
+            BalanceStatus.DUE -> "Current Due: ${Money.formatAmount(ledger.currentBalancePaisa)}"
+            BalanceStatus.ADVANCE -> "Advance Balance: ${Money.formatAmount(abs(ledger.currentBalancePaisa))}"
+            BalanceStatus.SETTLED -> "Status: Settled (${Money.formatAmount(0L)})"
         }
         sb.appendLine(balanceLabel)
 
@@ -145,9 +127,9 @@ object Formatters {
             sb.appendLine("Recent Entries:")
             recent.forEach { entry ->
                 val dateStr = formatFullDate(entry.entryDateMillis)
-                val prefix = if (entry.entryTypeEnum == EntryType.DUE) "+ Due" else "- Paid"
+                val prefix = if (entry.type == EntryType.DUE) "+ Due" else "- Paid"
                 val detail = entry.note?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-                sb.appendLine("$dateStr | $prefix ${formatAmount(entry.amount)}$detail")
+                sb.appendLine("$dateStr | $prefix ${Money.formatAmount(entry.amountPaisa)}$detail")
             }
             val omitted = sorted.size - recent.size
             if (omitted > 0) {

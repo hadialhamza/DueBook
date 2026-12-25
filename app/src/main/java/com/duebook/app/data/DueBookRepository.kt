@@ -24,7 +24,7 @@ import com.duebook.app.model.LedgerEntry
 import com.duebook.app.model.SortOrder
 import com.duebook.app.model.ThemeMode
 import com.duebook.app.model.UserProfile
-import com.duebook.app.util.ExpressionEvaluator.roundToCents
+import com.duebook.app.util.Money
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.max
 
 /**
  * Local-first repository backed by Room SQLite.
@@ -71,8 +70,6 @@ class DueBookRepository(
         const val MAX_ADDRESS_LENGTH = 120
         const val MAX_NOTE_LENGTH = 200
         const val MAX_EXPRESSION_LENGTH = 120
-        const val MAX_SINGLE_AMOUNT = 100_000_000.0
-        const val MAX_TOTAL_AMOUNT = 1_000_000_000.0
         const val MAX_DATE_MILLIS = 4_102_444_800_000L
         private const val AUTO_BACKUP_DEBOUNCE_MS = 4000L
         private const val TAG = "DueBookRepo"
@@ -99,13 +96,12 @@ class DueBookRepository(
         entity?.toDomain() ?: UserProfile()
     }
 
-    fun observeLedgers(): Flow<List<Ledger>> = dao.observeLedgers().map { list ->
+    fun observeLedgers(): Flow<List<Ledger>> = dao.observeLedgersWithTotals().map { list ->
         list.map { it.toDomain() }
     }
 
-    fun observeLedger(ledgerId: String): Flow<Ledger?> = dao.observeLedger(ledgerId).map { entity ->
-        entity?.toDomain()
-    }
+    fun observeLedger(ledgerId: String): Flow<Ledger?> =
+        dao.observeLedgerWithTotals(ledgerId).map { it?.toDomain() }
 
     fun observeEntries(ledgerId: String): Flow<List<LedgerEntry>> =
         dao.observeEntries(ledgerId).map { list -> list.map { it.toDomain() } }
@@ -116,17 +112,15 @@ class DueBookRepository(
         displayName: String? = null,
         bio: String? = null,
         themeMode: ThemeMode? = null,
-        sortOrder: SortOrder? = null,
-        compactCards: Boolean? = null
+        sortOrder: SortOrder? = null
     ) = withContext(Dispatchers.IO) {
         val shouldMarkBackup = database.withTransaction {
             val current = dao.getProfileOnce() ?: ProfileEntity()
             val updated = current.copy(
                 displayName = displayName?.trim()?.take(50) ?: current.displayName,
                 bio = bio?.trim()?.take(100) ?: current.bio,
-                themeMode = themeMode?.name ?: current.themeMode,
-                sortOrder = sortOrder?.name ?: current.sortOrder,
-                compactCards = compactCards ?: current.compactCards,
+                themeMode = themeMode ?: current.themeMode,
+                sortOrder = sortOrder ?: current.sortOrder,
                 hasPendingBackup = if (current.googleEmail.isNotBlank()) true else current.hasPendingBackup
             )
             dao.upsertProfile(updated)
@@ -220,45 +214,114 @@ class DueBookRepository(
         }
     }
 
+    // -------------------- Validation Helpers --------------------
+
+    private data class ValidatedLedgerFields(
+        val name: String,
+        val phone: String?,
+        val address: String?,
+        val note: String?,
+        val openingDuePaisa: Long
+    )
+
+    private data class ValidatedEntryFields(
+        val amountPaisa: Long,
+        val expression: String?,
+        val note: String?,
+        val entryDateMillis: Long
+    )
+
+    private fun validateLedgerFields(
+        name: String,
+        openingDuePaisa: Long,
+        phone: String?,
+        address: String?,
+        note: String?
+    ): ValidatedLedgerFields {
+        val trimmedName = name.trim()
+        val trimmedPhone = phone?.trim()?.takeIf { it.isNotEmpty() }
+        val trimmedAddress = address?.trim()?.takeIf { it.isNotEmpty() }
+        val trimmedNote = note?.trim()?.takeIf { it.isNotEmpty() }
+
+        require(trimmedName.length in 1..MAX_NAME_LENGTH) {
+            "Account name must be between 1 and $MAX_NAME_LENGTH characters."
+        }
+        require(openingDuePaisa in 0L..Money.MAX_SINGLE_AMOUNT_PAISA) {
+            "Previous due must be a valid amount."
+        }
+        if (trimmedPhone != null) require(trimmedPhone.length <= MAX_PHONE_LENGTH) { "Phone is too long." }
+        if (trimmedAddress != null) require(trimmedAddress.length <= MAX_ADDRESS_LENGTH) { "Address is too long." }
+        if (trimmedNote != null) require(trimmedNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
+
+        return ValidatedLedgerFields(
+            name = trimmedName,
+            phone = trimmedPhone,
+            address = trimmedAddress,
+            note = trimmedNote,
+            openingDuePaisa = openingDuePaisa
+        )
+    }
+
+    private fun validateEntryFields(
+        amountPaisa: Long,
+        expression: String?,
+        note: String?,
+        entryDateMillis: Long
+    ): ValidatedEntryFields {
+        val safeExpr = expression?.trim()?.takeIf { it.isNotEmpty() }
+        val safeNote = note?.trim()?.takeIf { it.isNotEmpty() }
+        val safeDate = entryDateMillis.coerceIn(1L, MAX_DATE_MILLIS)
+
+        require(amountPaisa in 1L..Money.MAX_SINGLE_AMOUNT_PAISA) {
+            "Amount must be greater than zero."
+        }
+        if (safeExpr != null) require(safeExpr.length <= MAX_EXPRESSION_LENGTH) { "Calculation is too long." }
+        if (safeNote != null) require(safeNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
+
+        return ValidatedEntryFields(
+            amountPaisa = amountPaisa,
+            expression = safeExpr,
+            note = safeNote,
+            entryDateMillis = safeDate
+        )
+    }
+
+    private suspend fun enforceTotalsWithinLimits(ledgerId: String) {
+        val totals = dao.getLedgerWithTotals(ledgerId)
+            ?: throw IllegalStateException("This ledger account no longer exists.")
+        val totalBilled = Money.addExact(totals.ledger.openingDuePaisa, totals.totalDueAddedPaisa)
+        require(
+            totalBilled <= Money.MAX_TOTAL_AMOUNT_PAISA &&
+                totals.totalPaidPaisa <= Money.MAX_TOTAL_AMOUNT_PAISA
+        ) {
+            "Ledger total exceeds the maximum supported limit."
+        }
+    }
+
     // -------------------- Ledger Mutations --------------------
 
     suspend fun createLedger(
         name: String,
         category: LedgerCategory,
-        openingDue: Double,
+        openingDuePaisa: Long,
         phone: String?,
         address: String?,
         note: String?
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val trimmedName = name.trim()
-            val trimmedPhone = phone?.trim()?.takeIf { it.isNotEmpty() }
-            val trimmedAddress = address?.trim()?.takeIf { it.isNotEmpty() }
-            val trimmedNote = note?.trim()?.takeIf { it.isNotEmpty() }
-            val safeOpening = roundToCents(openingDue)
-
-            require(trimmedName.length in 1..MAX_NAME_LENGTH) {
-                "Account name must be between 1 and $MAX_NAME_LENGTH characters."
-            }
-            require(safeOpening in 0.0..MAX_SINGLE_AMOUNT) { "Previous due must be a valid amount." }
-            if (trimmedPhone != null) require(trimmedPhone.length <= MAX_PHONE_LENGTH) { "Phone is too long." }
-            if (trimmedAddress != null) require(trimmedAddress.length <= MAX_ADDRESS_LENGTH) { "Address is too long." }
-            if (trimmedNote != null) require(trimmedNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
-
+            val fields = validateLedgerFields(name, openingDuePaisa, phone, address, note)
             val now = System.currentTimeMillis()
             val id = newLocalId()
             database.withTransaction {
-                dao.upsertLedger(
+                dao.insertLedger(
                     LedgerEntity(
                         id = id,
-                        name = trimmedName,
-                        category = category.name,
-                        phone = trimmedPhone,
-                        address = trimmedAddress,
-                        note = trimmedNote,
-                        openingDue = safeOpening,
-                        totalDueAdded = 0.0,
-                        totalPaid = 0.0,
+                        name = fields.name,
+                        category = category,
+                        phone = fields.phone,
+                        address = fields.address,
+                        note = fields.note,
+                        openingDuePaisa = fields.openingDuePaisa,
                         createdAtMillis = now,
                         updatedAtMillis = now
                     )
@@ -278,40 +341,29 @@ class DueBookRepository(
         ledgerId: String,
         name: String,
         category: LedgerCategory,
-        openingDue: Double,
+        openingDuePaisa: Long,
         phone: String?,
         address: String?,
         note: String?
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val trimmedName = name.trim()
-            val trimmedPhone = phone?.trim()?.takeIf { it.isNotEmpty() }
-            val trimmedAddress = address?.trim()?.takeIf { it.isNotEmpty() }
-            val trimmedNote = note?.trim()?.takeIf { it.isNotEmpty() }
-            val safeOpening = roundToCents(openingDue)
-
-            require(trimmedName.length in 1..MAX_NAME_LENGTH) {
-                "Account name must be between 1 and $MAX_NAME_LENGTH characters."
-            }
-            require(safeOpening in 0.0..MAX_SINGLE_AMOUNT) { "Previous due must be a valid amount." }
-            if (trimmedPhone != null) require(trimmedPhone.length <= MAX_PHONE_LENGTH) { "Phone is too long." }
-            if (trimmedAddress != null) require(trimmedAddress.length <= MAX_ADDRESS_LENGTH) { "Address is too long." }
-            if (trimmedNote != null) require(trimmedNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
-
+            val fields = validateLedgerFields(name, openingDuePaisa, phone, address, note)
+            val now = System.currentTimeMillis()
             database.withTransaction {
-                val existing = dao.getLedgerById(ledgerId)
-                    ?: throw IllegalStateException("Account not found.")
-                dao.upsertLedger(
-                    existing.copy(
-                        name = trimmedName,
-                        category = category.name,
-                        phone = trimmedPhone,
-                        address = trimmedAddress,
-                        note = trimmedNote,
-                        openingDue = safeOpening,
-                        updatedAtMillis = System.currentTimeMillis()
-                    )
+                val updatedRows = dao.updateLedgerDetails(
+                    ledgerId = ledgerId,
+                    name = fields.name,
+                    category = category,
+                    phone = fields.phone,
+                    address = fields.address,
+                    note = fields.note,
+                    openingDuePaisa = fields.openingDuePaisa,
+                    updatedAtMillis = now
                 )
+                if (updatedRows == 0) {
+                    throw IllegalStateException("Account not found.")
+                }
+                enforceTotalsWithinLimits(ledgerId)
                 markPendingBackupIfConnectedLocked()
             }
             onLocalDataChanged()
@@ -325,11 +377,16 @@ class DueBookRepository(
 
     suspend fun deleteLedger(ledgerId: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            database.withTransaction {
-                dao.deleteLedger(ledgerId)
-                markPendingBackupIfConnectedLocked()
+            val deleted = database.withTransaction {
+                val rows = dao.deleteLedger(ledgerId)
+                if (rows > 0) {
+                    markPendingBackupIfConnectedLocked()
+                }
+                rows > 0
             }
-            onLocalDataChanged()
+            if (deleted) {
+                onLocalDataChanged()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -343,42 +400,34 @@ class DueBookRepository(
     suspend fun addEntry(
         ledgerId: String,
         type: EntryType,
-        amount: Double,
+        amountPaisa: Long,
         expression: String?,
         note: String?,
         entryDateMillis: Long
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val safeAmount = roundToCents(amount)
-            val safeExpr = expression?.trim()?.takeIf { it.isNotEmpty() }
-            val safeNote = note?.trim()?.takeIf { it.isNotEmpty() }
-            val safeDate = entryDateMillis.coerceIn(1L, MAX_DATE_MILLIS)
-
-            require(safeAmount > 0.0 && safeAmount <= MAX_SINGLE_AMOUNT) {
-                "Amount must be greater than zero."
-            }
-            if (safeExpr != null) require(safeExpr.length <= MAX_EXPRESSION_LENGTH) { "Calculation is too long." }
-            if (safeNote != null) require(safeNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
-
+            val fields = validateEntryFields(amountPaisa, expression, note, entryDateMillis)
             val now = System.currentTimeMillis()
             database.withTransaction {
-                val parent = dao.getLedgerById(ledgerId)
-                    ?: throw IllegalStateException("This ledger account no longer exists.")
+                if (dao.getLedgerById(ledgerId) == null) {
+                    throw IllegalStateException("This ledger account no longer exists.")
+                }
 
                 dao.upsertEntry(
                     LedgerEntryEntity(
                         id = newLocalId(),
                         ledgerId = ledgerId,
-                        type = type.name,
-                        amount = safeAmount,
-                        expression = safeExpr,
-                        note = safeNote,
-                        entryDateMillis = safeDate,
+                        type = type,
+                        amountPaisa = fields.amountPaisa,
+                        expression = fields.expression,
+                        note = fields.note,
+                        entryDateMillis = fields.entryDateMillis,
                         createdAtMillis = now,
                         updatedAtMillis = now
                     )
                 )
-                recalculateAndSaveLedgerTotals(parent, now)
+                enforceTotalsWithinLimits(ledgerId)
+                dao.touchLedger(ledgerId, now)
                 markPendingBackupIfConnectedLocked()
             }
             onLocalDataChanged()
@@ -394,41 +443,36 @@ class DueBookRepository(
         ledgerId: String,
         entryId: String,
         newType: EntryType,
-        newAmount: Double,
+        newAmountPaisa: Long,
         newExpression: String?,
         newNote: String?,
         newDateMillis: Long
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val safeAmount = roundToCents(newAmount)
-            val safeExpr = newExpression?.trim()?.takeIf { it.isNotEmpty() }
-            val safeNote = newNote?.trim()?.takeIf { it.isNotEmpty() }
-            val safeDate = newDateMillis.coerceIn(1L, MAX_DATE_MILLIS)
-
-            require(safeAmount > 0.0 && safeAmount <= MAX_SINGLE_AMOUNT) {
-                "Amount must be greater than zero."
-            }
-            if (safeExpr != null) require(safeExpr.length <= MAX_EXPRESSION_LENGTH) { "Calculation is too long." }
-            if (safeNote != null) require(safeNote.length <= MAX_NOTE_LENGTH) { "Note is too long." }
-
+            val fields = validateEntryFields(newAmountPaisa, newExpression, newNote, newDateMillis)
             val now = System.currentTimeMillis()
             database.withTransaction {
-                val parent = dao.getLedgerById(ledgerId)
-                    ?: throw IllegalStateException("This ledger account no longer exists.")
+                if (dao.getLedgerById(ledgerId) == null) {
+                    throw IllegalStateException("This ledger account no longer exists.")
+                }
                 val existing = dao.getEntryById(entryId)
                     ?: throw IllegalStateException("This record no longer exists.")
+                if (existing.ledgerId != ledgerId) {
+                    throw IllegalStateException("This record does not belong to the selected account.")
+                }
 
                 dao.upsertEntry(
                     existing.copy(
-                        type = newType.name,
-                        amount = safeAmount,
-                        expression = safeExpr,
-                        note = safeNote,
-                        entryDateMillis = safeDate,
+                        type = newType,
+                        amountPaisa = fields.amountPaisa,
+                        expression = fields.expression,
+                        note = fields.note,
+                        entryDateMillis = fields.entryDateMillis,
                         updatedAtMillis = now
                     )
                 )
-                recalculateAndSaveLedgerTotals(parent, now)
+                enforceTotalsWithinLimits(ledgerId)
+                dao.touchLedger(ledgerId, now)
                 markPendingBackupIfConnectedLocked()
             }
             onLocalDataChanged()
@@ -440,13 +484,64 @@ class DueBookRepository(
         }
     }
 
-    suspend fun deleteEntry(ledgerId: String, entryId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun deleteEntry(ledgerId: String, entryId: String): Result<LedgerEntry?> = withContext(Dispatchers.IO) {
         try {
             val now = System.currentTimeMillis()
+            val deletedSnapshot = database.withTransaction {
+                if (dao.getLedgerById(ledgerId) == null) return@withTransaction null
+                val existing = dao.getEntryById(entryId) ?: return@withTransaction null
+                if (existing.ledgerId != ledgerId) return@withTransaction null
+                val deletedRows = dao.deleteEntry(ledgerId, entryId)
+                if (deletedRows > 0) {
+                    dao.touchLedger(ledgerId, now)
+                    markPendingBackupIfConnectedLocked()
+                    existing.toDomain()
+                } else {
+                    null
+                }
+            }
+            if (deletedSnapshot != null) {
+                onLocalDataChanged()
+            }
+            Result.success(deletedSnapshot)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Restores a previously deleted entry with its original ID, timestamps, expression, and note.
+     */
+    suspend fun restoreEntry(entry: LedgerEntry): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val fields = validateEntryFields(
+                amountPaisa = entry.amountPaisa,
+                expression = entry.expression,
+                note = entry.note,
+                entryDateMillis = entry.entryDateMillis
+            )
+            val now = System.currentTimeMillis()
             database.withTransaction {
-                val parent = dao.getLedgerById(ledgerId) ?: return@withTransaction
-                dao.deleteEntry(entryId)
-                recalculateAndSaveLedgerTotals(parent, now)
+                if (dao.getLedgerById(entry.ledgerId) == null) {
+                    throw IllegalStateException("This ledger account no longer exists.")
+                }
+                dao.upsertEntry(
+                    LedgerEntryEntity(
+                        id = entry.id.ifBlank { newLocalId() },
+                        ledgerId = entry.ledgerId,
+                        type = entry.type,
+                        amountPaisa = fields.amountPaisa,
+                        expression = fields.expression,
+                        note = fields.note,
+                        entryDateMillis = fields.entryDateMillis,
+                        createdAtMillis = entry.createdAtMillis.coerceAtLeast(1L),
+                        updatedAtMillis = now
+                    )
+                )
+                enforceTotalsWithinLimits(entry.ledgerId)
+                dao.touchLedger(entry.ledgerId, now)
                 markPendingBackupIfConnectedLocked()
             }
             onLocalDataChanged()
@@ -456,27 +551,6 @@ class DueBookRepository(
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
-
-    private suspend fun recalculateAndSaveLedgerTotals(ledger: LedgerEntity, nowMillis: Long) {
-        val entries = dao.getEntriesForLedger(ledger.id)
-        var dueAdded = 0.0
-        var paid = 0.0
-        for (item in entries) {
-            if (item.type == EntryType.DUE.name) dueAdded += item.amount else paid += item.amount
-        }
-        val safeDue = max(0.0, roundToCents(dueAdded))
-        val safePaid = max(0.0, roundToCents(paid))
-        require(safeDue <= MAX_TOTAL_AMOUNT && safePaid <= MAX_TOTAL_AMOUNT) {
-            "Ledger total exceeds the maximum supported limit."
-        }
-        dao.upsertLedger(
-            ledger.copy(
-                totalDueAdded = safeDue,
-                totalPaid = safePaid,
-                updatedAtMillis = nowMillis
-            )
-        )
     }
 
     private suspend fun markPendingBackupIfConnectedLocked() {
@@ -617,7 +691,6 @@ class DueBookRepository(
                             bio = payload.profile.bio,
                             themeMode = payload.profile.themeMode,
                             sortOrder = payload.profile.sortOrder,
-                            compactCards = payload.profile.compactCards,
                             lastSyncedMillis = if (payload.updatedAtMillis > 0L) payload.updatedAtMillis else now,
                             hasPendingBackup = false
                         )

@@ -22,3 +22,4 @@ my-upload-key.jks
 app/google-services.json
 DueBook-release.apk
 *-debug.log
+oauth-client.json
