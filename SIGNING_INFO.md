@@ -7,26 +7,26 @@
 | Property | Value |
 |---|---|
 | **Application ID (Package Name)** | `com.duebook.app` |
-| **Keystore File (local, gitignored)** | `my-upload-key.jks` (project root) |
+| **Keystore File (local, gitignored)** | `my-upload-key.jks` (project root, PKCS12) |
 | **Key Alias** | `upload` |
+| **Key Algorithm / Validity** | RSA 2048-bit, 10,000 days (Dec 2026 – May 2054) |
 | **Signing Scheme** | V2 enabled (`minSdk = 24`), V1 disabled |
 | **Certificate DN** | `CN=DueBook, OU=Mobile, O=DueBook, L=Dhaka, ST=Dhaka, C=BD` |
-| **SHA-1 (Google Cloud OAuth)** | `6D:D4:DC:6A:0B:2E:83:67:5F:F3:D8:B0:DD:31:F6:11:66:91:84:34` |
-| **SHA-1 (lowercase, no colons)** | `6dd4dc6a0b2e83675ff3d8b0dd31f61166918434` |
-| **SHA-256** | `31:01:F7:FA:A1:B1:99:8D:51:C5:61:A2:B7:63:3A:0A:19:35:0C:40:75:2D:88:6C:84:32:95:20:9C:14:CA:C6` |
-| **MD5** | `6F:E8:7A:82:5C:DE:E1:DF:C0:CC:49:EE:39:DB:AF:A5` |
+| **SHA-1 (Google Cloud OAuth)** | `AE:38:7E:FB:4C:22:31:AD:A9:85:20:AE:6C:2B:A7:08:8F:5B:08:5F` |
+| **SHA-1 (lowercase, no colons)** | `ae387efb4c2231ada98520ae6c2ba7088f5b085f` |
+| **SHA-256** | `92:A3:EE:0F:3D:65:13:70:90:C2:D1:02:3F:1F:09:02:1E:46:48:83:32:11:1A:70:C2:BC:4D:5A:6C:51:42:1C` |
 
-> **Important:** The fingerprints above were verified from the existing locally signed `DueBook-release.apk`. Whenever you build a new release APK with `.\build-release.ps1`, the script prints the live SHA-1 and SHA-256 via `apksigner` so you can confirm they match.
+> **Important:** In PKCS12 keystores, `storePassword` and `keyPassword` must match. Use the SHA-1 above when creating your Android OAuth Client ID (`com.duebook.app`) in Google Cloud Console.
 
 ## One-Time Local Setup (So Keys Never Change)
 
-1. Keep `my-upload-key.jks` in the project root AND store a safe encrypted backup copy outside this repo (e.g., personal cloud vault / password manager).
-2. Copy `keystore.properties.example` to `keystore.properties` (gitignored):
+1. Keep `my-upload-key.jks` in the project root AND store a safe backup copy outside this repo (e.g., personal cloud vault / password manager).
+2. Keep `keystore.properties` (gitignored) in the project root matching `keystore.properties.example`:
    ```properties
    storeFile=my-upload-key.jks
-   storePassword=YOUR_STORE_PASSWORD
+   storePassword=YOUR_PASSWORD
    keyAlias=upload
-   keyPassword=YOUR_KEY_PASSWORD
+   keyPassword=YOUR_PASSWORD
    ```
 3. Run `.\build-release.ps1` anytime to build and sign `DueBook-release.apk`.
 
