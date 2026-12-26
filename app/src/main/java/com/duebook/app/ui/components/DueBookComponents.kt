@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -378,6 +380,9 @@ fun DueBookTextField(
     isError: Boolean = false,
     singleLine: Boolean = true,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
+    showCursor: Boolean = true,
+    isFocusedOverride: Boolean? = null,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     inputModifier: Modifier = Modifier
@@ -385,16 +390,17 @@ fun DueBookTextField(
     val scheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val effectiveFocused = isFocusedOverride ?: focused
 
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> scheme.error
-            focused -> scheme.primary
+            effectiveFocused -> scheme.primary
             else -> scheme.outline
         },
         label = "field_border"
     )
-    val borderWidth = if (focused || isError) 1.5.dp else 1.dp
+    val borderWidth = if (effectiveFocused || isError) 1.5.dp else 1.dp
     val shape = RoundedCornerShape(DueBookDimens.RadiusControl)
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -402,7 +408,7 @@ fun DueBookTextField(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isError) scheme.error else if (focused) scheme.primary else scheme.onSurfaceVariant,
+                color = if (isError) scheme.error else if (effectiveFocused) scheme.primary else scheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -411,10 +417,17 @@ fun DueBookTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
+            readOnly = readOnly,
             singleLine = singleLine,
             textStyle = textStyle.copy(color = scheme.onSurface),
             keyboardOptions = keyboardOptions,
-            cursorBrush = SolidColor(if (isError) scheme.error else scheme.primary),
+            cursorBrush = SolidColor(
+                when {
+                    !showCursor -> Color.Transparent
+                    isError -> scheme.error
+                    else -> scheme.primary
+                }
+            ),
             interactionSource = interactionSource,
             modifier = inputModifier.fillMaxWidth(),
             decorationBox = { innerTextField ->
@@ -433,7 +446,7 @@ fun DueBookTextField(
                         Icon(
                             imageVector = leadingIcon,
                             contentDescription = null,
-                            tint = if (focused) scheme.primary else scheme.onSurfaceVariant,
+                            tint = if (effectiveFocused) scheme.primary else scheme.onSurfaceVariant,
                             modifier = Modifier.size(DueBookDimens.IconMedium)
                         )
                     }
@@ -492,42 +505,50 @@ fun DueBookDialog(
             )
         }
     ) {
-        DialogPanel(
-            enter = fadeIn() + scaleIn(initialScale = 0.92f),
-            exit = fadeOut() + scaleOut(targetScale = 0.92f),
+        // UnstyledDialog hosts content in a TopStart Box, so center DialogPanel explicitly.
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .shadow(16.dp, RoundedCornerShape(DueBookDimens.RadiusSheet))
-                .clip(RoundedCornerShape(DueBookDimens.RadiusSheet))
-                .background(scheme.surface)
-                .border(1.dp, scheme.outline, RoundedCornerShape(DueBookDimens.RadiusSheet))
-                .padding(20.dp)
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = scheme.onSurface
-                )
-                if (!text.isNullOrBlank()) {
+            DialogPanel(
+                enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                exit = fadeOut() + scaleOut(targetScale = 0.92f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(16.dp, RoundedCornerShape(DueBookDimens.RadiusSheet))
+                    .clip(RoundedCornerShape(DueBookDimens.RadiusSheet))
+                    .background(scheme.surface)
+                    .border(1.dp, scheme.outline, RoundedCornerShape(DueBookDimens.RadiusSheet))
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = scheme.onSurface
                     )
-                }
-                if (content != null) {
-                    content()
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (dismissButton != null) dismissButton()
-                    confirmButton()
+                    if (!text.isNullOrBlank()) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    if (content != null) {
+                        content()
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (dismissButton != null) dismissButton()
+                        confirmButton()
+                    }
                 }
             }
         }

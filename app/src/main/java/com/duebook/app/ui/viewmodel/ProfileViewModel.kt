@@ -10,6 +10,8 @@ import com.duebook.app.model.DriveBackupSummary
 import com.duebook.app.model.SortOrder
 import com.duebook.app.model.ThemeMode
 import com.duebook.app.model.UserProfile
+import com.duebook.app.ui.components.DueBookNotifier
+import com.duebook.app.ui.components.NotificationTone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +22,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(
-    private val repository: DueBookRepository
+    private val repository: DueBookRepository,
+    private val notifier: DueBookNotifier = DueBookNotifier.shared
 ) : ViewModel() {
 
     private val _profileLoaded = MutableStateFlow(false)
@@ -46,15 +49,8 @@ class ProfileViewModel(
     private val _isCheckingDrive = MutableStateFlow(false)
     val isCheckingDrive: StateFlow<Boolean> = _isCheckingDrive.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
-
-    fun clearMessage() {
-        _message.value = null
-    }
-
-    fun showMessage(text: String) {
-        _message.value = text
+    fun showMessage(text: String, tone: NotificationTone = NotificationTone.Info) {
+        notifier.show(text, tone)
     }
 
     fun dismissRestoreDialog(uploadLocalInstead: Boolean = false) {
@@ -67,7 +63,7 @@ class ProfileViewModel(
     fun saveProfileDetails(displayName: String, bio: String) {
         viewModelScope.launch {
             repository.updateProfile(displayName = displayName, bio = bio)
-            _message.value = "Profile saved"
+            notifier.success("Profile saved")
         }
     }
 
@@ -87,8 +83,8 @@ class ProfileViewModel(
         viewModelScope.launch {
             val result = repository.saveCustomAvatar(uri)
             result.fold(
-                onSuccess = { _message.value = "Profile photo updated" },
-                onFailure = { e -> _message.value = e.localizedMessage ?: "Could not save photo." }
+                onSuccess = { notifier.success("Profile photo updated") },
+                onFailure = { e -> notifier.error(e.localizedMessage ?: "Could not save photo.") }
             )
         }
     }
@@ -96,7 +92,7 @@ class ProfileViewModel(
     fun removeCustomAvatar() {
         viewModelScope.launch {
             repository.clearCustomAvatar()
-            _message.value = "Custom photo removed"
+            notifier.info("Custom photo removed")
         }
     }
 
@@ -127,15 +123,15 @@ class ProfileViewModel(
                             accountEmail = resolvedEmail
                         )
                         backupResult.fold(
-                            onSuccess = { _message.value = "Google Drive connected & backed up" },
-                            onFailure = { e -> _message.value = e.localizedMessage ?: "Connected, backup queued." }
+                            onSuccess = { notifier.success("Google Drive connected & backed up") },
+                            onFailure = { e -> notifier.warning(e.localizedMessage ?: "Connected, backup queued.") }
                         )
                     } else {
-                        _message.value = "Google Drive connected — auto-backup is active"
+                        notifier.success("Google Drive connected — auto-backup is active")
                     }
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Connected, could not check Drive backup."
+                    notifier.warning(e.localizedMessage ?: "Connected, could not check Drive backup.")
                 }
             )
         }
@@ -145,8 +141,8 @@ class ProfileViewModel(
         viewModelScope.launch {
             val result = repository.backupToDrive(accessTokenOverride = accessTokenOverride)
             result.fold(
-                onSuccess = { _message.value = "Backed up to Google Drive" },
-                onFailure = { e -> _message.value = e.localizedMessage ?: "Backup failed. Try again." }
+                onSuccess = { notifier.success("Backed up to Google Drive") },
+                onFailure = { e -> notifier.error(e.localizedMessage ?: "Backup failed. Try again.") }
             )
         }
     }
@@ -161,11 +157,11 @@ class ProfileViewModel(
                     if (summary != null) {
                         _pendingRestore.value = summary
                     } else {
-                        _message.value = "No backup found on Google Drive yet."
+                        notifier.info("No backup found on Google Drive yet.")
                     }
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Could not check Google Drive."
+                    notifier.error(e.localizedMessage ?: "Could not check Google Drive.")
                 }
             )
         }
@@ -176,8 +172,8 @@ class ProfileViewModel(
             _pendingRestore.value = null
             val result = repository.restoreFromBackupJson(rawJson)
             result.fold(
-                onSuccess = { _message.value = "Data restored from Google Drive" },
-                onFailure = { e -> _message.value = e.localizedMessage ?: "Restore failed." }
+                onSuccess = { notifier.success("Data restored from Google Drive") },
+                onFailure = { e -> notifier.error(e.localizedMessage ?: "Restore failed.") }
             )
         }
     }
@@ -185,7 +181,7 @@ class ProfileViewModel(
     fun disconnectGoogle() {
         viewModelScope.launch {
             repository.disconnectGoogleAccount()
-            _message.value = "Disconnected. Your local data stays on this device."
+            notifier.info("Disconnected. Your local data stays on this device.")
         }
     }
 }

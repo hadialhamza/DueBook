@@ -36,7 +36,7 @@ DueBookRepository (single source of truth & auto-backup orchestrator)
 |---|---|
 | `MainActivity.kt` | Edge-to-edge `ComponentActivity` hosting `DueBookApp()`. |
 | `auth/GoogleDriveAuthHelper.kt` | `AuthorizationClient` wrapper for `drive.appdata`, `email`, and `profile` scopes. Handles interactive consent (`PendingIntent`), silent token refresh (using `setAccount`), and `oauth2/v3/userinfo` fallback. |
-| `data/DueBookRepository.kt` | Singleton local-first repository. Enforces validation, runs Room transactions, handles `restoreEntry()` (undo support), handles atomic avatar resizing/saving (max `512px` JPEG), tracks `dataVersion`, debounces auto-backup (`4s`), and flushes pending backups on foreground (`ON_START`). |
+| `data/DueBookRepository.kt` | Singleton local-first repository. Enforces validation, runs Room transactions, handles atomic avatar resizing/saving (max `512px` JPEG), tracks `dataVersion`, debounces auto-backup (`4s`), and flushes pending backups on foreground (`ON_START`). |
 | `data/local/DueBookDatabase.kt` | Room database definition (`version = 3`, `exportSchema = false`, `duebook_local.db`). |
 | `data/local/DueBookDao.kt` | Reactive Flow queries with live SQL-aggregated totals (`LedgerWithTotals`), ledger/entry CRUD using safe `@Insert`/`@Upsert`/`UPDATE` (never `OnConflictStrategy.REPLACE` on parent tables), and targeted SQL updates for profile/backup metadata. |
 | `data/local/LocalEntities.kt` | `LedgerEntity`, `LedgerWithTotals` projection, `LedgerEntryEntity` (FK `CASCADE` + composite index on `ledgerId, entryDateMillis, createdAtMillis`), and `ProfileEntity` (stores local preferences + Google connection metadata + `hasPendingBackup`). |
@@ -46,20 +46,21 @@ DueBookRepository (single source of truth & auto-backup orchestrator)
 | `model/LedgerModels.kt` | Domain models (`UserProfile`, `Ledger`, `LedgerSummary`, `LedgerEntry`, `DriveBackupSummary`), enums, `BackupDotStatus`, `BackupState`, `UiState`, plus `computeRunningBalances()` and `effectiveRemainingDueForEntry()`. |
 | `ui/DueBookApp.kt` | Theme selection, `DialogHost` & `ModalBottomSheetHost` (Compose Unstyled portals), `LifecycleEventObserver(ON_START)` pending-backup flush, and `NavHost` with custom slide/fade transitions. |
 | `ui/screens/HomeScreen.kt` | Haze frosted-glass header with new Emerald-Gold logo & backup status dot, Emerald gradient hero card with gold accent & `AnimatedContent` total, filter pills, expandable `DueBookTextField` search, `LedgerCard` list, Phosphor `Duotone` watermark empty states, and custom gradient FAB. |
-| `ui/screens/LedgerDetailScreen.kt` | Haze glass top & bottom action bars, balance breakdown card (`onDueContainer`/`onPaidContainer` WCAG AA contrast + tap-to-dial / long-press-to-copy phone), filter pills, date-grouped timeline with chronological running balances, snackbar `UNDO`, `DueBookPopoverMenu`, and `DueBookDialog`. |
+| `ui/screens/LedgerDetailScreen.kt` | Haze glass top & bottom action bars, balance breakdown card (`onDueContainer`/`onPaidContainer` WCAG AA contrast + tap-to-dial / long-press-to-copy phone), filter pills, date-grouped timeline with chronological running balances, `DueBookPopoverMenu`, and `DueBookDialog`. |
 | `ui/screens/ProfileScreen.kt` | Haze glass top bar, profile editor (`DueBookTextField` + avatar picker), theme/sort pills, Google Drive auto-backup card, manual backup/restore buttons, `DueBookDialog` restore confirmation, and disconnect action. |
 | `ui/components/DueBookComponents.kt` | Shared custom fintech UI kit: `pressBounceClickable`, `dueBookGlass`, `DueBookButton`, `DueBookIconButton`, `DueBookCard`, `DueBookFilterPill`, `DueBookTextField`, `DueBookDialog`, `DueBookBottomSheet`, `DueBookPopoverMenu`, `DueBookMenuItem`, and `DueBookWatermarkEmptyState`. |
 | `ui/components/AppIcons.kt` | 45 curated Phosphor Icons (`Regular`, `Bold`, `Duotone`) compiled directly as `ImageVector`s (~24 KB total, replacing both Material Icons and `material-icons-extended`). |
 | `ui/components/CalculatorAmountSheet.kt` | `DueBookBottomSheet` for adding/editing entries with custom keypad, `Paid All`, timezone-safe `DatePickerDialog`, incomplete-expression guard, and WCAG-safe Delete chip/dialog. |
 | `ui/components/LedgerEditorSheet.kt` | `DueBookBottomSheet` for creating/editing ledger accounts using `DueBookTextField` and `DueBookFilterPill` with opening-due expression evaluation. |
 | `ui/components/CategoryVisuals.kt` | Maps `LedgerCategory` → Phosphor `Duotone` icon vector. |
-| `ui/components/DueBookSnackbarHost.kt` | Emerald-pine branded snackbar with gold action accent. |
+| `ui/components/DueBookNotification.kt` | App-wide top Dynamic Pill Bubble notification bus & host (`DueBookNotifier`, `DueBookNotificationHost`) rendered above navigation with expand/shrink spring animation and swipe-up/tap dismiss. |
 | `ui/components/ProfileAvatar.kt` | Avatar priority: local custom photo → Google `photoUrl` → monogram initial. |
 | `ui/theme/` | `Color.kt` (single source of all hex values), `Theme.kt` (`LocalFinanceColors`, explicit light/dark `errorContainer`/`onErrorContainer`), `DesignTokens.kt` (`DueBookDimens` & `DueBookMotion`), `Type.kt` (4-weight `Plus Jakarta Sans` + `JetBrains Mono`). |
 | `ui/viewmodel/` | `HomeViewModel.kt`, `LedgerDetailViewModel.kt`, `ProfileViewModel.kt`. |
 | `util/Money.kt` | Single source of truth for integer minor-unit (`Long` paisa) math, `HALF_UP` rounding, overflow-safe `addExact`/`subtractExact`, limits, and BDT formatting. |
 | `util/ExpressionEvaluator.kt` | Exact `BigDecimal`-backed recursive-descent arithmetic parser (`+ - * / × ÷ − ()`) using `MathContext.DECIMAL64` intermediates, `isIncomplete` trailing-operator flag, and final conversion via `Money.toPaisaOrNull`. |
-| `util/Formatters.kt` | Date/time formatting, local ↔ UTC midnight `DatePicker` helpers, relative sync labels, and shareable summary builder (latest 10 entries). |
+| `util/Formatters.kt` | Date/time formatting, local ↔ UTC midnight `DatePicker` helpers, relative sync labels, and plain-text summary formatter. |
+| `util/ShareImageGenerator.kt` | Off-screen `Canvas` + `Bitmap` generator for one-time branded PNG statement cards (`Total Due`/`Total Paid` with last entry timestamps, `Remaining Due` or rotated `PAID` stamp signature, logo & metadata) shared via `FileProvider` from `cacheDir/shared/` with automatic cleanup. |
 
 ## 3. UI Design System & Visual Tokens
 

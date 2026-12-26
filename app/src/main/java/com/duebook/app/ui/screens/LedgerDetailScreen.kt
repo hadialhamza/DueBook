@@ -41,15 +41,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,8 +78,8 @@ import com.duebook.app.ui.components.DueBookFilterPill
 import com.duebook.app.ui.components.DueBookIconButton
 import com.duebook.app.ui.components.DueBookMenuItem
 import com.duebook.app.ui.components.DueBookPopoverMenu
-import com.duebook.app.ui.components.DueBookSnackbarHost
 import com.duebook.app.ui.components.DueBookWatermarkEmptyState
+import com.duebook.app.ui.components.NotificationTone
 import com.duebook.app.ui.components.LedgerEditorSheet
 import com.duebook.app.ui.components.dueBookGlass
 import com.duebook.app.ui.theme.DueBookDimens
@@ -92,45 +90,35 @@ import com.duebook.app.ui.theme.MoneyExprStyle
 import com.duebook.app.ui.viewmodel.LedgerDetailViewModel
 import com.duebook.app.util.Formatters
 import com.duebook.app.util.Money
+import com.duebook.app.util.ShareImageGenerator
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
 fun LedgerDetailScreen(
     viewModel: LedgerDetailViewModel,
+    sharedByName: String = "",
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
 
     val ledgerState by viewModel.ledgerState.collectAsStateWithLifecycle()
     val entriesState by viewModel.entriesState.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    val snackbarEvent by viewModel.snackbarEvent.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
     val hazeState = rememberHazeState()
     var showMenu by remember { mutableStateOf(false) }
     var showEditLedgerSheet by remember { mutableStateOf(false) }
     var showDeleteLedgerDialog by remember { mutableStateOf(false) }
     var activeEntryType by remember { mutableStateOf<EntryType?>(null) }
     var editingEntry by remember { mutableStateOf<LedgerEntry?>(null) }
-
-    LaunchedEffect(snackbarEvent?.id) {
-        val current = snackbarEvent ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = current.message,
-            actionLabel = current.actionLabel,
-            duration = if (current.isUndoDelete) SnackbarDuration.Long else SnackbarDuration.Short
-        )
-        if (result == SnackbarResult.ActionPerformed && current.isUndoDelete) {
-            viewModel.undoDeleteEntry()
-        }
-        viewModel.clearSnackbarEvent()
-    }
+    var isSharing by remember { mutableStateOf(false) }
 
     val currentLedger = (ledgerState as? UiState.Success)?.data
     val allEntries = (entriesState as? UiState.Success)?.data.orEmpty()
@@ -139,8 +127,7 @@ fun LedgerDetailScreen(
     val bottomBarHeight = 64.dp
 
     Scaffold(
-        containerColor = scheme.background,
-        snackbarHost = { DueBookSnackbarHost(snackbarHostState) }
+        containerColor = scheme.background
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             when (val state = ledgerState) {
@@ -407,26 +394,66 @@ fun LedgerDetailScreen(
 
                     if (currentLedger != null) {
                         DueBookIconButton(
+                            enabled = !isSharing,
                             onClick = {
-                                val text = Formatters.buildShareSummary(currentLedger, allEntries)
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                try {
-                                    context.startActivity(Intent.createChooser(sendIntent, "Share summary"))
-                                } catch (_: Exception) {
-                                    // No app available
+                                if (isSharing) return@DueBookIconButton
+                                isSharing = true
+                                scope.launch {
+                                    val result = ShareImageGenerator.generateAndGetUri(
+                                        context = context,
+                                        ledger = currentLedger,
+                                        entries = allEntries,
+                                        sharedByName = sharedByName
+                                    )
+                                    isSharing = false
+                                    result.fold(
+                                        onSuccess = { imageUri ->
+                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "image/png"
+                                                putExtra(Intent.EXTRA_STREAM, imageUri)
+                                                putExtra(
+                                                    Intent.EXTRA_TEXT,
+                                                    "DueBook Statement — ${currentLedger.name}"
+                                                )
+                                                clipData = ClipData.newRawUri("DueBook Statement", imageUri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            try {
+                                                context.startActivity(
+                                                    Intent.createChooser(sendIntent, "Share statement")
+                                                )
+                                            } catch (_: Exception) {
+                                                viewModel.showMessage(
+                                                    "No app available to share image.",
+                                                    NotificationTone.Warning
+                                                )
+                                            }
+                                        },
+                                        onFailure = {
+                                            viewModel.showMessage(
+                                                "Could not generate share image.",
+                                                NotificationTone.Error
+                                            )
+                                        }
+                                    )
                                 }
                             },
                             modifier = Modifier.testTag("share_summary_button")
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Share,
-                                contentDescription = stringResource(R.string.share_summary),
-                                tint = scheme.onBackground,
-                                modifier = Modifier.size(DueBookDimens.IconLarge)
-                            )
+                            if (isSharing) {
+                                CircularProgressIndicator(
+                                    color = scheme.primary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(DueBookDimens.IconMedium)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = AppIcons.Share,
+                                    contentDescription = stringResource(R.string.share_summary),
+                                    tint = scheme.onBackground,
+                                    modifier = Modifier.size(DueBookDimens.IconLarge)
+                                )
+                            }
                         }
 
                         DueBookPopoverMenu(

@@ -9,6 +9,8 @@ import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerCategory
 import com.duebook.app.model.LedgerEntry
 import com.duebook.app.model.UiState
+import com.duebook.app.ui.components.DueBookNotifier
+import com.duebook.app.ui.components.NotificationTone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,31 +19,18 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicLong
-
-data class SnackbarEvent(
-    val id: Long,
-    val message: String,
-    val actionLabel: String? = null,
-    val isUndoDelete: Boolean = false
-)
 
 class LedgerDetailViewModel(
     private val repository: DueBookRepository,
-    private val ledgerId: String
+    private val ledgerId: String,
+    private val notifier: DueBookNotifier = DueBookNotifier.shared
 ) : ViewModel() {
-
-    private val eventIdCounter = AtomicLong(0L)
-    private var lastDeletedEntry: LedgerEntry? = null
 
     private val _selectedFilter = MutableStateFlow(EntryFilter.ALL)
     val selectedFilter: StateFlow<EntryFilter> = _selectedFilter.asStateFlow()
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
-
-    private val _snackbarEvent = MutableStateFlow<SnackbarEvent?>(null)
-    val snackbarEvent: StateFlow<SnackbarEvent?> = _snackbarEvent.asStateFlow()
 
     val ledgerState: StateFlow<UiState<Ledger?>> = repository.observeLedger(ledgerId)
         .map<Ledger?, UiState<Ledger?>> { UiState.Success(it) }
@@ -70,15 +59,8 @@ class LedgerDetailViewModel(
         _selectedFilter.value = filter
     }
 
-    fun showMessage(text: String) {
-        _snackbarEvent.value = SnackbarEvent(
-            id = eventIdCounter.incrementAndGet(),
-            message = text
-        )
-    }
-
-    fun clearSnackbarEvent() {
-        _snackbarEvent.value = null
+    fun showMessage(text: String, tone: NotificationTone = NotificationTone.Info) {
+        notifier.show(text, tone)
     }
 
     fun addEntry(
@@ -102,11 +84,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    showMessage(if (type == EntryType.DUE) "Due added" else "Payment recorded")
+                    notifier.success(if (type == EntryType.DUE) "Due added" else "Payment recorded")
                     onComplete()
                 },
                 onFailure = { e ->
-                    showMessage(e.localizedMessage ?: "Failed to save entry.")
+                    notifier.error(e.localizedMessage ?: "Failed to save entry.")
                 }
             )
         }
@@ -135,11 +117,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    showMessage("Entry updated")
+                    notifier.success("Entry updated")
                     onComplete()
                 },
                 onFailure = { e ->
-                    showMessage(e.localizedMessage ?: "Failed to update entry.")
+                    notifier.error(e.localizedMessage ?: "Failed to update entry.")
                 }
             )
         }
@@ -152,34 +134,16 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = { deleted ->
-                    if (deleted != null) {
-                        lastDeletedEntry = deleted
-                        _snackbarEvent.value = SnackbarEvent(
-                            id = eventIdCounter.incrementAndGet(),
-                            message = "Entry deleted",
-                            actionLabel = "UNDO",
-                            isUndoDelete = true
-                        )
+                    if (deleted) {
+                        notifier.info("Entry deleted")
                     } else {
-                        showMessage("Entry not found")
+                        notifier.warning("Entry not found")
                     }
                     onComplete()
                 },
                 onFailure = { e ->
-                    showMessage(e.localizedMessage ?: "Failed to delete entry.")
+                    notifier.error(e.localizedMessage ?: "Failed to delete entry.")
                 }
-            )
-        }
-    }
-
-    fun undoDeleteEntry() {
-        val snapshot = lastDeletedEntry ?: return
-        lastDeletedEntry = null
-        viewModelScope.launch {
-            val result = repository.restoreEntry(snapshot)
-            result.fold(
-                onSuccess = { showMessage("Entry restored") },
-                onFailure = { e -> showMessage(e.localizedMessage ?: "Failed to restore entry.") }
             )
         }
     }
@@ -207,11 +171,11 @@ class LedgerDetailViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = {
-                    showMessage("Account updated")
+                    notifier.success("Account updated")
                     onComplete()
                 },
                 onFailure = { e ->
-                    showMessage(e.localizedMessage ?: "Failed to update account.")
+                    notifier.error(e.localizedMessage ?: "Failed to update account.")
                 }
             )
         }
@@ -223,9 +187,12 @@ class LedgerDetailViewModel(
             val result = repository.deleteLedger(ledgerId)
             _isSaving.value = false
             result.fold(
-                onSuccess = { onDeleted() },
+                onSuccess = {
+                    notifier.info("Account deleted")
+                    onDeleted()
+                },
                 onFailure = { e ->
-                    showMessage(e.localizedMessage ?: "Failed to delete account.")
+                    notifier.error(e.localizedMessage ?: "Failed to delete account.")
                 }
             )
         }

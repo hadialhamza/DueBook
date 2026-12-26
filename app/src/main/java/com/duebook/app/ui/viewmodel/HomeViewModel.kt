@@ -9,6 +9,7 @@ import com.duebook.app.model.LedgerCategory
 import com.duebook.app.model.LedgerFilter
 import com.duebook.app.model.UiState
 import com.duebook.app.model.UserProfile
+import com.duebook.app.ui.components.DueBookNotifier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    private val repository: DueBookRepository
+    private val repository: DueBookRepository,
+    private val notifier: DueBookNotifier = DueBookNotifier.shared
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -33,9 +35,6 @@ class HomeViewModel(
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
-
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
 
     val backupState: StateFlow<BackupState> = repository.backupState
 
@@ -72,10 +71,6 @@ class HomeViewModel(
         _selectedFilter.value = filter
     }
 
-    fun clearMessage() {
-        _message.value = null
-    }
-
     fun createLedger(
         name: String,
         category: LedgerCategory,
@@ -98,11 +93,11 @@ class HomeViewModel(
             _isSaving.value = false
             result.fold(
                 onSuccess = { id ->
-                    _message.value = "Account created"
+                    notifier.success("Account created")
                     onCreated(id)
                 },
                 onFailure = { e ->
-                    _message.value = e.localizedMessage ?: "Failed to create account."
+                    notifier.error(e.localizedMessage ?: "Failed to create account.")
                 }
             )
         }

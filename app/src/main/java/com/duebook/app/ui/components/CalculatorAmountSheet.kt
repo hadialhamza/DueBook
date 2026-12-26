@@ -38,12 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duebook.app.data.DueBookRepository
@@ -71,6 +75,8 @@ fun CalculatorAmountSheet(
 ) {
     val scheme = MaterialTheme.colorScheme
     val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var entryType by remember { mutableStateOf(editingEntry?.type ?: initialType) }
     var amountInput by remember {
@@ -317,13 +323,22 @@ fun CalculatorAmountSheet(
                     fontWeight = FontWeight.Bold
                 ),
                 isError = amountInput.isNotBlank() && eval.error != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                readOnly = true,
+                showCursor = false,
+                isFocusedOverride = showKeypad,
                 trailingContent = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .height(34.dp)
-                            .pressBounceClickable(scaleDown = 0.93f) { showKeypad = !showKeypad }
+                            .pressBounceClickable(scaleDown = 0.93f) {
+                                val nextShow = !showKeypad
+                                showKeypad = nextShow
+                                focusManager.clearFocus()
+                                if (nextShow) {
+                                    keyboardController?.hide()
+                                }
+                            }
                             .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                             .background(accentContainer)
                             .padding(horizontal = 8.dp)
@@ -343,7 +358,14 @@ fun CalculatorAmountSheet(
                         )
                     }
                 },
-                inputModifier = Modifier.testTag("calculator_amount_input")
+                inputModifier = Modifier
+                    .testTag("calculator_amount_input")
+                    .onFocusChanged { state ->
+                        if (state.isFocused) {
+                            keyboardController?.hide()
+                            showKeypad = true
+                        }
+                    }
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -476,10 +498,11 @@ fun CalculatorAmountSheet(
                                         )
                                     } else {
                                         Text(
-                                            text = key,
+                                            text = if (key == "-") "−" else key,
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = if (isOp) 18.sp else 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = if (isOp) 24.sp else 16.sp,
+                                            lineHeight = if (isOp) 24.sp else 18.sp,
+                                            fontWeight = if (isOp) FontWeight.Bold else FontWeight.SemiBold,
                                             color = if (isOp) onAccentContainer else scheme.onSurface
                                         )
                                     }
@@ -495,7 +518,7 @@ fun CalculatorAmountSheet(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .height(42.dp)
                                 .pressBounceClickable(scaleDown = 0.95f) { amountInput = "" }
                                 .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                                 .background(scheme.surface)
@@ -512,7 +535,7 @@ fun CalculatorAmountSheet(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .height(42.dp)
                                 .pressBounceClickable(enabled = applyEnabled, scaleDown = 0.95f) {
                                     evaluatedPaisa?.let { amountInput = Money.formatPlain(it) }
                                 }
@@ -523,11 +546,14 @@ fun CalculatorAmountSheet(
                                     if (applyEnabled) onAccentContainer.copy(alpha = 0.25f) else scheme.outlineVariant,
                                     RoundedCornerShape(DueBookDimens.RadiusSmall)
                                 )
+                                .semantics { contentDescription = "Apply total" }
                         ) {
                             Text(
-                                text = "= Apply Total",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
+                                text = "=",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 26.sp,
+                                lineHeight = 26.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = if (applyEnabled) onAccentContainer else scheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                         }
@@ -543,7 +569,13 @@ fun CalculatorAmountSheet(
                 label = "Note / Items (optional)",
                 placeholder = if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                inputModifier = Modifier.testTag("entry_note_input")
+                inputModifier = Modifier
+                    .testTag("entry_note_input")
+                    .onFocusChanged { state ->
+                        if (state.isFocused) {
+                            showKeypad = false
+                        }
+                    }
             )
 
             Spacer(modifier = Modifier.height(12.dp))

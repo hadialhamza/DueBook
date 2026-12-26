@@ -31,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,8 +64,8 @@ import com.duebook.app.ui.components.DueBookCard
 import com.duebook.app.ui.components.DueBookDialog
 import com.duebook.app.ui.components.DueBookFilterPill
 import com.duebook.app.ui.components.DueBookIconButton
-import com.duebook.app.ui.components.DueBookSnackbarHost
 import com.duebook.app.ui.components.DueBookTextField
+import com.duebook.app.ui.components.NotificationTone
 import com.duebook.app.ui.components.ProfileAvatar
 import com.duebook.app.ui.components.dueBookGlass
 import com.duebook.app.ui.components.pressBounceClickable
@@ -94,9 +93,7 @@ fun ProfileScreen(
     val backupState by viewModel.backupState.collectAsStateWithLifecycle()
     val pendingRestore by viewModel.pendingRestore.collectAsStateWithLifecycle()
     val isCheckingDrive by viewModel.isCheckingDrive.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
     val hazeState = rememberHazeState()
     var nameInput by remember { mutableStateOf("") }
     var bioInput by remember { mutableStateOf("") }
@@ -114,12 +111,6 @@ fun ProfileScreen(
     }
     val hasUnsavedProfileChanges = initializedFields &&
         (nameInput.trim() != savedName.trim() || bioInput.trim() != savedBio.trim())
-
-    LaunchedEffect(message) {
-        val current = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(current)
-        viewModel.clearMessage()
-    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -140,8 +131,8 @@ fun ProfileScreen(
                     is DriveAuthOutcome.Authorized -> {
                         viewModel.onGoogleAuthorized(outcome.accessToken, outcome.accountInfo)
                     }
-                    is DriveAuthOutcome.Error -> viewModel.showMessage(outcome.message)
-                    is DriveAuthOutcome.NeedsUserConsent -> viewModel.showMessage("Please try connecting again.")
+                    is DriveAuthOutcome.Error -> viewModel.showMessage(outcome.message, NotificationTone.Error)
+                    is DriveAuthOutcome.NeedsUserConsent -> viewModel.showMessage("Please try connecting again.", NotificationTone.Warning)
                 }
             }
         } else {
@@ -169,12 +160,12 @@ fun ProfileScreen(
                         )
                     } catch (_: Exception) {
                         isConnecting = false
-                        viewModel.showMessage("Could not launch Google sign-in dialog.")
+                        viewModel.showMessage("Could not launch Google sign-in dialog.", NotificationTone.Error)
                     }
                 }
                 is DriveAuthOutcome.Error -> {
                     isConnecting = false
-                    viewModel.showMessage(outcome.message)
+                    viewModel.showMessage(outcome.message, NotificationTone.Error)
                 }
             }
         }
@@ -190,8 +181,7 @@ fun ProfileScreen(
     val topBarHeight = 56.dp
 
     Scaffold(
-        containerColor = scheme.background,
-        snackbarHost = { DueBookSnackbarHost(snackbarHostState) }
+        containerColor = scheme.background
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             Box(

@@ -187,12 +187,9 @@ class DueBookRepositoryTest {
         assertEquals(10_000L, ledger.currentBalancePaisa)
         assertEquals(2, repository.observeEntries(ledgerId).first().size)
 
-        // Delete the payment; Bill 1 must remain intact and deleted snapshot returned for Undo
-        val deletedSnapshot = repository.deleteEntry(ledgerId, bill2.id).getOrThrow()
-        assertNotNull(deletedSnapshot)
-        assertEquals(bill2.id, deletedSnapshot!!.id)
-        assertEquals("Paid part", deletedSnapshot.note)
-        assertEquals("25+25", deletedSnapshot.expression)
+        // Delete the payment; Bill 1 must remain intact and SQL totals recalculated
+        val deleted = repository.deleteEntry(ledgerId, bill2.id).getOrThrow()
+        assertTrue(deleted)
 
         val afterDelete = repository.observeEntries(ledgerId).first()
         assertEquals(1, afterDelete.size)
@@ -203,22 +200,8 @@ class DueBookRepositoryTest {
         assertEquals(0L, ledger.totalPaidPaisa)
         assertEquals(15_000L, ledger.currentBalancePaisa)
 
-        // Restore via Undo must bring back exact entry & recalculate SQL totals
-        repository.restoreEntry(deletedSnapshot).getOrThrow()
-        val afterRestore = repository.observeEntries(ledgerId).first()
-        assertEquals(2, afterRestore.size)
-        val restored = afterRestore.first { it.id == bill2.id }
-        assertEquals("Paid part", restored.note)
-        assertEquals("25+25", restored.expression)
-        assertEquals(EntryType.PAYMENT, restored.type)
-
-        ledger = repository.observeLedger(ledgerId).first()!!
-        assertEquals(15_000L, ledger.totalDueAddedPaisa)
-        assertEquals(5_000L, ledger.totalPaidPaisa)
-        assertEquals(10_000L, ledger.currentBalancePaisa)
-
-        // Restoring into a missing ledger must fail cleanly
-        assertTrue(repository.restoreEntry(deletedSnapshot.copy(ledgerId = "missing")).isFailure)
+        // Deleting a missing entry must return false cleanly
+        assertEquals(false, repository.deleteEntry(ledgerId, "missing").getOrThrow())
     }
 
     @Test

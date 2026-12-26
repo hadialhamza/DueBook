@@ -484,68 +484,26 @@ class DueBookRepository(
         }
     }
 
-    suspend fun deleteEntry(ledgerId: String, entryId: String): Result<LedgerEntry?> = withContext(Dispatchers.IO) {
+    suspend fun deleteEntry(ledgerId: String, entryId: String): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val now = System.currentTimeMillis()
-            val deletedSnapshot = database.withTransaction {
-                if (dao.getLedgerById(ledgerId) == null) return@withTransaction null
-                val existing = dao.getEntryById(entryId) ?: return@withTransaction null
-                if (existing.ledgerId != ledgerId) return@withTransaction null
+            val deleted = database.withTransaction {
+                if (dao.getLedgerById(ledgerId) == null) return@withTransaction false
+                val existing = dao.getEntryById(entryId) ?: return@withTransaction false
+                if (existing.ledgerId != ledgerId) return@withTransaction false
                 val deletedRows = dao.deleteEntry(ledgerId, entryId)
                 if (deletedRows > 0) {
                     dao.touchLedger(ledgerId, now)
                     markPendingBackupIfConnectedLocked()
-                    existing.toDomain()
+                    true
                 } else {
-                    null
+                    false
                 }
             }
-            if (deletedSnapshot != null) {
+            if (deleted) {
                 onLocalDataChanged()
             }
-            Result.success(deletedSnapshot)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Restores a previously deleted entry with its original ID, timestamps, expression, and note.
-     */
-    suspend fun restoreEntry(entry: LedgerEntry): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val fields = validateEntryFields(
-                amountPaisa = entry.amountPaisa,
-                expression = entry.expression,
-                note = entry.note,
-                entryDateMillis = entry.entryDateMillis
-            )
-            val now = System.currentTimeMillis()
-            database.withTransaction {
-                if (dao.getLedgerById(entry.ledgerId) == null) {
-                    throw IllegalStateException("This ledger account no longer exists.")
-                }
-                dao.upsertEntry(
-                    LedgerEntryEntity(
-                        id = entry.id.ifBlank { newLocalId() },
-                        ledgerId = entry.ledgerId,
-                        type = entry.type,
-                        amountPaisa = fields.amountPaisa,
-                        expression = fields.expression,
-                        note = fields.note,
-                        entryDateMillis = fields.entryDateMillis,
-                        createdAtMillis = entry.createdAtMillis.coerceAtLeast(1L),
-                        updatedAtMillis = now
-                    )
-                )
-                enforceTotalsWithinLimits(entry.ledgerId)
-                dao.touchLedger(entry.ledgerId, now)
-                markPendingBackupIfConnectedLocked()
-            }
-            onLocalDataChanged()
-            Result.success(Unit)
+            Result.success(deleted)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

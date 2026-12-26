@@ -80,6 +80,11 @@ object Formatters {
         return SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
     }
 
+    fun formatDateTime(millis: Long): String {
+        if (millis <= 0L) return "Unknown date"
+        return SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.US).format(Date(millis))
+    }
+
     fun formatRelativeSync(millis: Long): String {
         if (millis <= 0L) return "Not backed up yet"
         val timeFmt = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))

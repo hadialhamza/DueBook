@@ -8,10 +8,10 @@ A lightweight, offline-first personal due ledger Android app built with Kotlin, 
 - **Exact paisa-based math:** Monetary values are stored and calculated in integer minor units (`Long` paisa) with live SQL-aggregated ledger totals and overflow protection.
 - **Ledger accounts & categories:** Track shops, people, pharmacies, food, utilities, and custom notes/phone/address (tap-to-dial & long-press-to-copy).
 - **Built-in calculator:** Inline arithmetic expressions (`120 + 45 + 30`, `×`, `÷`, `−`, decimals, parentheses) backed by `BigDecimal` (`DECIMAL64`) with `HALF_UP` rounding and incomplete-expression protection.
-- **Running balances & Undo delete:** Every timeline row shows its exact chronological running balance (`Bal:`/`Adv:`), and deleted entries can be restored instantly via snackbar `UNDO`.
+- **Running balances:** Every timeline row shows its exact chronological running balance (`Bal:`/`Adv:`), with global top pill notifications for actions.
 - **One-tap "Paid All":** Quickly record full remaining balance repayments.
 - **Timezone-safe date picker:** Proper local ↔ UTC midnight conversion so dates never shift by a day.
-- **Shareable summaries:** Share clean account statements (including the latest 10 entries) via any messaging app.
+- **Statement image sharing:** One-tap branded PNG statement card (logo, account metadata, Total Due/Paid with last entry timestamps, Remaining Due or `PAID` stamp signature) shared directly via Android Sharesheet from temporary cache with auto-cleanup.
 - **Private Google Drive auto-backup:** Changes automatically upload to the user's hidden Drive `appDataFolder` (`duebook_backup_v1.json`, `schemaVersion = 2`) with no external server, no database fees, and no Firebase dependency.
 - **Safe restore:** Restores profile, accounts, and entries inside a single Room transaction with explicit confirmation before overwriting local data.
 - **Customization:** Light / Dark / System theme, account sorting, and resized custom profile avatars.

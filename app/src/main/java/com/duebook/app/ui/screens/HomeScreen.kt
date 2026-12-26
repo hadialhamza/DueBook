@@ -38,7 +38,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +72,6 @@ import com.duebook.app.ui.components.AppIcons
 import com.duebook.app.ui.components.DueBookCard
 import com.duebook.app.ui.components.DueBookFilterPill
 import com.duebook.app.ui.components.DueBookIconButton
-import com.duebook.app.ui.components.DueBookSnackbarHost
 import com.duebook.app.ui.components.DueBookTextField
 import com.duebook.app.ui.components.DueBookWatermarkEmptyState
 import com.duebook.app.ui.components.LedgerEditorSheet
@@ -109,17 +107,9 @@ fun HomeScreen(
     val isSearchExpanded by viewModel.isSearchExpanded.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
     var showCreateSheet by remember { mutableStateOf(false) }
     val hazeState = rememberHazeState()
-
-    LaunchedEffect(message) {
-        val current = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(current)
-        viewModel.clearMessage()
-    }
 
     val effectiveDisplayName = profile.displayName.ifBlank { googleDisplayName }
     val finance = LocalFinanceColors.current
@@ -137,7 +127,6 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
         floatingActionButton = {
             Box(
                 contentAlignment = Alignment.Center,
