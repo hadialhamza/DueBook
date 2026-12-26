@@ -103,6 +103,16 @@ class ViewModelsTest {
         assertFalse(vm.isSearchExpanded.value)
         assertEquals("", vm.searchQuery.value)
 
+        // Deferred clear supports smooth inline search collapse animation
+        vm.setSearchExpanded(expanded = true)
+        assertTrue(vm.isSearchExpanded.value)
+        vm.onSearchQueryChanged("Rahim")
+        vm.setSearchExpanded(expanded = false, clearQuery = false)
+        assertFalse(vm.isSearchExpanded.value)
+        assertEquals("Rahim", vm.searchQuery.value)
+        vm.onSearchQueryChanged("")
+        assertEquals("", vm.searchQuery.value)
+
         vm.onFilterSelected(LedgerFilter.HAS_DUE)
         assertEquals(LedgerFilter.HAS_DUE, vm.selectedFilter.value)
     }

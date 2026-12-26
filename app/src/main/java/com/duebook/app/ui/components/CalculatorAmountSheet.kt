@@ -2,18 +2,29 @@ package com.duebook.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +50,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duebook.app.data.DueBookRepository
@@ -62,6 +77,12 @@ import com.duebook.app.util.ExpressionEvaluator
 import com.duebook.app.util.Formatters
 import com.duebook.app.util.Money
 
+private enum class CalcActiveField {
+    NONE,
+    AMOUNT,
+    NOTE
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorAmountSheet(
@@ -75,7 +96,6 @@ fun CalculatorAmountSheet(
 ) {
     val scheme = MaterialTheme.colorScheme
     val finance = LocalFinanceColors.current
-    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
     var entryType by remember { mutableStateOf(editingEntry?.type ?: initialType) }
@@ -92,7 +112,36 @@ fun CalculatorAmountSheet(
     var selectedDateMillis by remember {
         mutableLongStateOf(editingEntry?.entryDateMillis?.takeIf { it > 0L } ?: System.currentTimeMillis())
     }
-    var showKeypad by remember { mutableStateOf(true) }
+    var activeField by remember { mutableStateOf(CalcActiveField.AMOUNT) }
+    val showKeypad = activeField == CalcActiveField.AMOUNT
+    val amountFocusRequester = remember { FocusRequester() }
+    val noteInteractionSource = remember { MutableInteractionSource() }
+    // Keep Note non-focusable on the initial frame so the modal sheet never auto-focuses
+    // Note or pops the soft keyboard when opening.
+    var allowNoteAutoFocus by remember { mutableStateOf(false) }
+
+    fun focusAmountSink() {
+        try {
+            amountFocusRequester.requestFocus()
+        } catch (_: IllegalStateException) {
+            // Ignore if the sheet is dismissing.
+        }
+        keyboardController?.hide()
+    }
+
+    LaunchedEffect(Unit) {
+        focusAmountSink()
+        allowNoteAutoFocus = true
+    }
+
+    LaunchedEffect(noteInteractionSource) {
+        noteInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press || interaction is PressInteraction.Release) {
+                activeField = CalcActiveField.NOTE
+            }
+        }
+    }
+
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -134,31 +183,29 @@ fun CalculatorAmountSheet(
         }
     }
 
-    if (showDeleteConfirm && onDelete != null) {
-        DueBookDialog(
-            visible = true,
-            onDismissRequest = { if (!isSaving) showDeleteConfirm = false },
-            title = "Delete this entry?",
-            text = "This entry will be removed and the account balance will be recalculated automatically.",
-            dismissButton = {
-                DueBookButton(
-                    onClick = { showDeleteConfirm = false },
-                    variant = DueBookButtonVariant.Ghost,
-                    enabled = !isSaving
-                ) { Text("Cancel") }
-            },
-            confirmButton = {
-                DueBookButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                    },
-                    variant = DueBookButtonVariant.Destructive,
-                    enabled = !isSaving
-                ) { Text("Delete") }
-            }
-        )
-    }
+    DueBookDialog(
+        visible = showDeleteConfirm && onDelete != null,
+        onDismissRequest = { if (!isSaving) showDeleteConfirm = false },
+        title = "Delete this entry?",
+        text = "This entry will be removed and the account balance will be recalculated automatically.",
+        dismissButton = {
+            DueBookButton(
+                onClick = { showDeleteConfirm = false },
+                variant = DueBookButtonVariant.Ghost,
+                enabled = !isSaving
+            ) { Text("Cancel") }
+        },
+        confirmButton = {
+            DueBookButton(
+                onClick = {
+                    showDeleteConfirm = false
+                    onDelete?.invoke()
+                },
+                variant = DueBookButtonVariant.Destructive,
+                enabled = !isSaving
+            ) { Text("Delete") }
+        }
+    )
 
     DueBookBottomSheet(
         visible = true,
@@ -169,8 +216,6 @@ fun CalculatorAmountSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .imePadding()
-                .navigationBarsPadding()
                 .padding(horizontal = DueBookDimens.ScreenPadding)
                 .padding(top = 4.dp, bottom = 16.dp)
         ) {
@@ -307,33 +352,95 @@ fun CalculatorAmountSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            DueBookTextField(
-                value = amountInput,
-                onValueChange = { amountInput = it },
-                maxLength = DueBookRepository.MAX_EXPRESSION_LENGTH,
-                allowedChars = "0123456789+-−*/×÷., ()",
-                label = "Amount or calculation ($BDT_SYMBOL)",
-                placeholder = "e.g. 120 + 45 + 30",
-                textStyle = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                isError = amountInput.isNotBlank() && eval.error != null,
-                readOnly = true,
-                showCursor = false,
-                isFocusedOverride = showKeypad,
-                trailingContent = {
+            val isAmountError = amountInput.isNotBlank() && eval.error != null
+            val amountFocused = activeField == CalcActiveField.AMOUNT
+            val amountBorderColor by animateColorAsState(
+                targetValue = when {
+                    isAmountError -> scheme.error
+                    amountFocused -> scheme.primary
+                    else -> scheme.outline
+                },
+                label = "calc_amount_border"
+            )
+            val amountFieldShape = RoundedCornerShape(DueBookDimens.RadiusControl)
+            val amountScrollState = rememberScrollState()
+            LaunchedEffect(amountInput) {
+                amountScrollState.scrollTo(amountScrollState.maxValue)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = "Amount or calculation ($BDT_SYMBOL)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when {
+                        isAmountError -> scheme.error
+                        amountFocused -> scheme.primary
+                        else -> scheme.onSurfaceVariant
+                    },
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = DueBookDimens.TextFieldMinHeight)
+                        .clip(amountFieldShape)
+                        .background(scheme.surface)
+                        .border(
+                            width = if (amountFocused || isAmountError) 1.5.dp else 1.dp,
+                            color = amountBorderColor,
+                            shape = amountFieldShape
+                        )
+                        .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 34.dp)
+                            .focusRequester(amountFocusRequester)
+                            .focusable()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                activeField = CalcActiveField.AMOUNT
+                                focusAmountSink()
+                            }
+                            .horizontalScroll(amountScrollState)
+                            .testTag("calculator_amount_input")
+                    ) {
+                        val amountTextStyle = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = amountInput.ifEmpty { "e.g. 120 + 45 + 30" },
+                            style = amountTextStyle,
+                            color = if (amountInput.isEmpty()) {
+                                scheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            } else {
+                                scheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Visible
+                        )
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .height(34.dp)
                             .pressBounceClickable(scaleDown = 0.93f) {
-                                val nextShow = !showKeypad
-                                showKeypad = nextShow
-                                focusManager.clearFocus()
-                                if (nextShow) {
-                                    keyboardController?.hide()
+                                activeField = if (showKeypad) {
+                                    CalcActiveField.NONE
+                                } else {
+                                    CalcActiveField.AMOUNT
                                 }
+                                // Park focus on the non-IME Amount target so Android doesn't
+                                // bounce focus back onto the Note text field.
+                                focusAmountSink()
                             }
                             .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                             .background(accentContainer)
@@ -353,16 +460,8 @@ fun CalculatorAmountSheet(
                             modifier = Modifier.size(DueBookDimens.IconSmall)
                         )
                     }
-                },
-                inputModifier = Modifier
-                    .testTag("calculator_amount_input")
-                    .onFocusChanged { state ->
-                        if (state.isFocused) {
-                            keyboardController?.hide()
-                            showKeypad = true
-                        }
-                    }
-            )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -417,7 +516,10 @@ fun CalculatorAmountSheet(
                 Row(
                     modifier = Modifier
                         .height(DueBookDimens.ChipHeight)
-                        .pressBounceClickable(scaleDown = 0.94f) { showDatePicker = true }
+                        .pressBounceClickable(scaleDown = 0.94f) {
+                            focusAmountSink()
+                            showDatePicker = true
+                        }
                         .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                         .background(scheme.surface)
                         .border(1.dp, scheme.outline, RoundedCornerShape(DueBookDimens.RadiusSmall))
@@ -440,7 +542,13 @@ fun CalculatorAmountSheet(
                 }
             }
 
-            AnimatedVisibility(visible = showKeypad) {
+            AnimatedVisibility(
+                visible = showKeypad,
+                enter = fadeIn(tween(150, easing = FastOutSlowInEasing)) +
+                    expandVertically(tween(200, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120, easing = FastOutLinearInEasing)) +
+                    shrinkVertically(tween(160, easing = FastOutLinearInEasing))
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -471,11 +579,11 @@ fun CalculatorAmountSheet(
                                         .weight(1f)
                                         .height(42.dp)
                                         .pressBounceClickable(scaleDown = 0.93f) {
-                                            amountInput = when {
-                                                isBack -> amountInput.dropLast(1)
-                                                amountInput.length >= DueBookRepository.MAX_EXPRESSION_LENGTH -> amountInput
-                                                else -> amountInput + key
-                                            }
+                                            amountInput = ExpressionEvaluator.appendKey(
+                                                current = amountInput,
+                                                key = key,
+                                                maxLength = DueBookRepository.MAX_EXPRESSION_LENGTH
+                                            )
                                         }
                                         .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                                         .background(if (isOp) accentContainer else scheme.surface)
@@ -566,11 +674,16 @@ fun CalculatorAmountSheet(
                 label = "Note / Items (optional)",
                 placeholder = if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isFocusedOverride = activeField == CalcActiveField.NOTE,
+                interactionSource = noteInteractionSource,
                 inputModifier = Modifier
                     .testTag("entry_note_input")
+                    .focusProperties { canFocus = allowNoteAutoFocus }
                     .onFocusChanged { state ->
                         if (state.isFocused) {
-                            showKeypad = false
+                            activeField = CalcActiveField.NOTE
+                        } else if (activeField == CalcActiveField.NOTE) {
+                            activeField = CalcActiveField.NONE
                         }
                     }
             )

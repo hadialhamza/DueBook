@@ -14,6 +14,62 @@ object ExpressionEvaluator {
 
     private val MATH_CONTEXT = MathContext.DECIMAL64
     private const val MAX_INTERMEDIATE_DIGITS = 30
+    private const val OPERATOR_CHARS = "+-−×÷*/"
+    private const val NORMALIZED_OPERATORS = "+-*/"
+
+    private fun normalizeOperator(ch: Char): Char = when (ch) {
+        '×' -> '*'
+        '÷' -> '/'
+        '−' -> '-'
+        else -> ch
+    }
+
+    /**
+     * Appends a calculator keypad token using standard calculator input rules:
+     * - Prevents leading binary operators.
+     * - Prevents duplicate consecutive operators and replaces the previous operator
+     *   when a different operator is tapped.
+     * - Prevents multiple decimal points inside the same number segment.
+     */
+    fun appendKey(current: String, key: String, maxLength: Int): String {
+        if (key == "⌫") return current.dropLast(1)
+        if (key.isEmpty()) return current
+
+        val token = key.first()
+        if (key.length == 1 && token in OPERATOR_CHARS) {
+            val last = current.lastOrNull() ?: return current
+            if (last == '.' || last == '(') return current
+            if (last in OPERATOR_CHARS) {
+                return if (normalizeOperator(last) == normalizeOperator(token)) {
+                    current
+                } else {
+                    current.dropLast(1) + key
+                }
+            }
+            if (current.length >= maxLength) return current
+            return current + key
+        }
+
+        if (key == ".") {
+            val segmentStart = current.indexOfLast { it in OPERATOR_CHARS || it == '(' || it == ')' }
+            val currentSegment = if (segmentStart >= 0) current.substring(segmentStart + 1) else current
+            if (currentSegment.contains('.')) return current
+            if (current.length >= maxLength) return current
+            return current + key
+        }
+
+        if (current.length + key.length > maxLength) return current
+        return current + key
+    }
+
+    private fun hasConsecutiveOperators(cleaned: String): Boolean {
+        for (i in 1 until cleaned.length) {
+            if (cleaned[i - 1] in NORMALIZED_OPERATORS && cleaned[i] in NORMALIZED_OPERATORS) {
+                return true
+            }
+        }
+        return false
+    }
 
     data class EvalResult(
         val amountPaisa: Long?,
@@ -51,11 +107,12 @@ object ExpressionEvaluator {
             return EvalResult(amountPaisa = null, hasOperators = false, error = "Invalid character")
         }
 
-        val hasTrailingOperator = cleaned.last() in "+-*/"
-        var normalized = cleaned
-        while (normalized.isNotEmpty() && normalized.last() in "+-*/") {
-            normalized = normalized.dropLast(1)
+        if (hasConsecutiveOperators(cleaned)) {
+            return EvalResult(amountPaisa = null, hasOperators = true, error = "Invalid operator sequence")
         }
+
+        val hasTrailingOperator = cleaned.last() in NORMALIZED_OPERATORS
+        val normalized = if (hasTrailingOperator) cleaned.dropLast(1) else cleaned
         if (normalized.isEmpty()) {
             return EvalResult(amountPaisa = null, hasOperators = false, isIncomplete = hasTrailingOperator)
         }

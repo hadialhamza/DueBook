@@ -648,33 +648,43 @@ fun ProfileScreen(
         }
     }
 
-    pendingRestore?.let { summary ->
-        DueBookDialog(
-            visible = true,
-            onDismissRequest = { viewModel.dismissRestoreDialog(uploadLocalInstead = false) },
-            title = "Drive Backup Found",
-            text = buildString {
+    var lastRestoreSummary by remember { mutableStateOf(pendingRestore) }
+    LaunchedEffect(pendingRestore) {
+        if (pendingRestore != null) {
+            lastRestoreSummary = pendingRestore
+        }
+    }
+    val restoreSummary = pendingRestore ?: lastRestoreSummary
+
+    DueBookDialog(
+        visible = pendingRestore != null && restoreSummary != null,
+        onDismissRequest = { viewModel.dismissRestoreDialog(uploadLocalInstead = false) },
+        title = "Drive Backup Found",
+        text = restoreSummary?.let { summary ->
+            buildString {
                 append("Found a backup from ")
                 append(Formatters.formatRelativeSync(summary.updatedAtMillis))
                 append(" with ${summary.ledgerCount} account(s) and ${summary.entryCount} entry(ies).\n\n")
                 append("Restoring will replace current local data on this device.")
-            },
-            dismissButton = {
-                DueBookButton(
-                    onClick = { viewModel.dismissRestoreDialog(uploadLocalInstead = true) },
-                    variant = DueBookButtonVariant.Ghost
-                ) {
-                    Text("Keep Local")
-                }
-            },
-            confirmButton = {
-                DueBookButton(
-                    onClick = { viewModel.confirmRestore(summary.rawJson) },
-                    modifier = Modifier.testTag("confirm_restore_button")
-                ) {
-                    Text("Restore Backup")
-                }
             }
-        )
-    }
+        },
+        dismissButton = {
+            DueBookButton(
+                onClick = { viewModel.dismissRestoreDialog(uploadLocalInstead = true) },
+                variant = DueBookButtonVariant.Ghost
+            ) {
+                Text("Keep Local")
+            }
+        },
+        confirmButton = {
+            DueBookButton(
+                onClick = {
+                    restoreSummary?.let { viewModel.confirmRestore(it.rawJson) }
+                },
+                modifier = Modifier.testTag("confirm_restore_button")
+            ) {
+                Text("Restore Backup")
+            }
+        }
+    )
 }

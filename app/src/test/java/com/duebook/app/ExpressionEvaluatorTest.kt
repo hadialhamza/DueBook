@@ -104,4 +104,54 @@ class ExpressionEvaluatorTest {
         assertNull(hugeDigits.amountPaisa)
         assertEquals("Amount is too large", hugeDigits.error)
     }
+
+    @Test
+    fun `rejects consecutive operator sequences`() {
+        listOf("50++", "50+-3", "50×÷2", "++5", "50+-", "10*+5", "10--5").forEach { expr ->
+            val res = ExpressionEvaluator.evaluate(expr)
+            assertNull("Expected null amount for '$expr'", res.amountPaisa)
+            assertEquals("Invalid operator sequence", res.error)
+            assertFalse(res.isPositiveValid)
+            assertFalse(res.isNonNegativeValid)
+        }
+    }
+
+    @Test
+    fun `appendKey prevents leading or duplicate operators and replaces previous operator`() {
+        val max = 64
+
+        // Leading binary operators are ignored
+        assertEquals("", ExpressionEvaluator.appendKey("", "+", max))
+        assertEquals("", ExpressionEvaluator.appendKey("", "-", max))
+        assertEquals("", ExpressionEvaluator.appendKey("", "×", max))
+        assertEquals("", ExpressionEvaluator.appendKey("", "÷", max))
+
+        // Same operator cannot be entered multiple times consecutively
+        assertEquals("50+", ExpressionEvaluator.appendKey("50+", "+", max))
+        assertEquals("50-", ExpressionEvaluator.appendKey("50-", "-", max))
+        assertEquals("50−", ExpressionEvaluator.appendKey("50−", "-", max))
+        assertEquals("50×", ExpressionEvaluator.appendKey("50×", "×", max))
+        assertEquals("50÷", ExpressionEvaluator.appendKey("50÷", "÷", max))
+
+        // Different operator replaces the last operator (standard calculator UX)
+        assertEquals("50-", ExpressionEvaluator.appendKey("50+", "-", max))
+        assertEquals("50×", ExpressionEvaluator.appendKey("50-", "×", max))
+        assertEquals("50÷", ExpressionEvaluator.appendKey("50×", "÷", max))
+        assertEquals("50+", ExpressionEvaluator.appendKey("50÷", "+", max))
+
+        // Operator replacement still works even at maxLength
+        assertEquals("123-", ExpressionEvaluator.appendKey("123+", "-", maxLength = 4))
+        assertEquals("123+", ExpressionEvaluator.appendKey("123+", "4", maxLength = 4))
+
+        // Operator after bare dot is blocked
+        assertEquals("12.", ExpressionEvaluator.appendKey("12.", "+", max))
+
+        // Duplicate dot in same number segment is blocked, allowed after an operator
+        assertEquals("12.5", ExpressionEvaluator.appendKey("12.5", ".", max))
+        assertEquals("12.5+3.", ExpressionEvaluator.appendKey("12.5+3", ".", max))
+        assertEquals("12.5+3.4", ExpressionEvaluator.appendKey("12.5+3.", "4", max))
+
+        // Backspace removes the last character
+        assertEquals("50", ExpressionEvaluator.appendKey("50+", "⌫", max))
+    }
 }

@@ -41,6 +41,17 @@ object DueBookDimens {
 object DueBookMotion {
     const val PRESS_SCALE = 0.968f
     const val NAV_DURATION_MS = 280
+    const val SEARCH_EXPAND_MS = 280
+    const val SEARCH_COLLAPSE_MS = 240
+    const val NOTIF_ENTER_DURATION_MS = 420
+    const val NOTIF_ENTER_FADE_MS = 320
+    const val NOTIF_EXIT_DURATION_MS = 360
+    const val NOTIF_EXIT_FADE_MS = 280
+    const val NOTIF_EXIT_FADE_DELAY_MS = 70
+    const val NOTIF_TEXT_ENTER_MS = 220
+    const val NOTIF_TEXT_EXIT_MS = 180
+    const val DIALOG_ENTER_MS = 240
+    const val DIALOG_EXIT_MS = 190
 
     val PressSpring = spring<Float>(
         dampingRatio = Spring.DampingRatioMediumBouncy,

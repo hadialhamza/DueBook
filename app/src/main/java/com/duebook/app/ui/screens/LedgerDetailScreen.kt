@@ -628,39 +628,44 @@ fun LedgerDetailScreen(
         )
     }
 
-    if (showDeleteLedgerDialog && currentLedger != null) {
-        DueBookDialog(
-            visible = true,
-            onDismissRequest = { if (!isSaving) showDeleteLedgerDialog = false },
-            title = "Delete \"${currentLedger.name}\"?",
-            text = "All entries inside this account will be permanently removed from your ledger.",
-            dismissButton = {
-                DueBookButton(
-                    onClick = { showDeleteLedgerDialog = false },
-                    variant = DueBookButtonVariant.Ghost,
-                    enabled = !isSaving
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            confirmButton = {
-                DueBookButton(
-                    onClick = {
-                        viewModel.deleteLedger(
-                            onDeleted = {
-                                showDeleteLedgerDialog = false
-                                onBack()
-                            }
-                        )
-                    },
-                    variant = DueBookButtonVariant.Destructive,
-                    enabled = !isSaving
-                ) {
-                    Text(stringResource(R.string.delete))
-                }
-            }
-        )
+    var lastDeleteLedgerName by remember { mutableStateOf(currentLedger?.name.orEmpty()) }
+    androidx.compose.runtime.LaunchedEffect(currentLedger?.name) {
+        if (currentLedger != null) {
+            lastDeleteLedgerName = currentLedger.name
+        }
     }
+
+    DueBookDialog(
+        visible = showDeleteLedgerDialog && currentLedger != null,
+        onDismissRequest = { if (!isSaving) showDeleteLedgerDialog = false },
+        title = "Delete \"$lastDeleteLedgerName\"?",
+        text = "All entries inside this account will be permanently removed from your ledger.",
+        dismissButton = {
+            DueBookButton(
+                onClick = { showDeleteLedgerDialog = false },
+                variant = DueBookButtonVariant.Ghost,
+                enabled = !isSaving
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+        confirmButton = {
+            DueBookButton(
+                onClick = {
+                    viewModel.deleteLedger(
+                        onDeleted = {
+                            showDeleteLedgerDialog = false
+                            onBack()
+                        }
+                    )
+                },
+                variant = DueBookButtonVariant.Destructive,
+                enabled = !isSaving
+            ) {
+                Text(stringResource(R.string.delete))
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

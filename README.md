@@ -7,8 +7,9 @@ A lightweight, offline-first personal due ledger Android app built with Kotlin, 
 - **Offline-first speed:** All accounts and transactions are stored locally in Room SQLite (`version = 3`) for instant reads and writes.
 - **Exact paisa-based math:** Monetary values are stored and calculated in integer minor units (`Long` paisa) with live SQL-aggregated ledger totals and overflow protection.
 - **Ledger accounts & categories:** Track shops, people, pharmacies, food, utilities, and custom notes/phone/address (tap-to-dial & long-press-to-copy).
-- **Built-in calculator:** Inline arithmetic expressions (`120 + 45 + 30`, `×`, `÷`, `−`, decimals, parentheses) backed by `BigDecimal` (`DECIMAL64`) with `HALF_UP` rounding and incomplete-expression protection.
+- **Built-in calculator:** Inline arithmetic expressions (`120 + 45 + 30`, `×`, `÷`, `−`, decimals, parentheses) backed by `BigDecimal` (`DECIMAL64`) with `HALF_UP` rounding, incomplete-expression protection, and standard calculator operator validation (replaces previous operator, blocks leading/duplicate operators and duplicate decimals).
 - **Running balances:** Every timeline row shows its exact chronological running balance (`Bal:`/`Adv:`), with global top pill notifications for actions.
+- **Segmented filter & inline search:** Equal-width segmented filter bar (`All` / `Due` / `Paid`) paired with a smooth same-row expanding search field.
 - **One-tap "Paid All":** Quickly record full remaining balance repayments.
 - **Timezone-safe date picker:** Proper local ↔ UTC midnight conversion so dates never shift by a day.
 - **Statement image sharing:** One-tap branded PNG statement card (logo, account metadata, Total Due/Paid with last entry timestamps, Remaining Due or `PAID` stamp signature) shared directly via Android Sharesheet from temporary cache with auto-cleanup.

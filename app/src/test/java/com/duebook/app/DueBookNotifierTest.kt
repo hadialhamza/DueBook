@@ -3,6 +3,7 @@ package com.duebook.app
 import com.duebook.app.ui.components.DueBookNotification
 import com.duebook.app.ui.components.DueBookNotifier
 import com.duebook.app.ui.components.NotificationTone
+import com.duebook.app.ui.theme.DueBookMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,5 +54,14 @@ class DueBookNotifierTest {
         assertNotNull(notifier.current.value)
         notifier.dismiss()
         assertNull(notifier.current.value)
+    }
+
+    @Test
+    fun `notification motion durations are clearly perceptible`() {
+        assertTrue(DueBookMotion.NOTIF_ENTER_DURATION_MS >= 380)
+        assertTrue(DueBookMotion.NOTIF_ENTER_FADE_MS >= 280)
+        assertTrue(DueBookMotion.NOTIF_EXIT_DURATION_MS >= 320)
+        assertTrue(DueBookMotion.NOTIF_EXIT_FADE_MS >= 240)
+        assertTrue(DueBookMotion.NOTIF_EXIT_FADE_DELAY_MS > 0)
     }
 }

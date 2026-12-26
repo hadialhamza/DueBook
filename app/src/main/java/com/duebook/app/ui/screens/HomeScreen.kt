@@ -1,17 +1,22 @@
 package com.duebook.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,30 +37,47 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,9 +92,7 @@ import com.duebook.app.model.SortOrder
 import com.duebook.app.model.UiState
 import com.duebook.app.ui.components.AppIcons
 import com.duebook.app.ui.components.DueBookCard
-import com.duebook.app.ui.components.DueBookFilterPill
 import com.duebook.app.ui.components.DueBookIconButton
-import com.duebook.app.ui.components.DueBookTextField
 import com.duebook.app.ui.components.DueBookWatermarkEmptyState
 import com.duebook.app.ui.components.LedgerEditorSheet
 import com.duebook.app.ui.components.ProfileAvatar
@@ -79,6 +100,7 @@ import com.duebook.app.ui.components.dueBookGlass
 import com.duebook.app.ui.components.icon
 import com.duebook.app.ui.components.pressBounceClickable
 import com.duebook.app.ui.theme.DueBookDimens
+import com.duebook.app.ui.theme.DueBookMotion
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.ui.theme.LocalFinanceColors
 import com.duebook.app.ui.theme.MoneyCardStyle
@@ -88,6 +110,8 @@ import com.duebook.app.util.Formatters
 import com.duebook.app.util.Money
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 
 @Composable
@@ -245,99 +269,21 @@ fun HomeScreen(
 
                         if (allLedgers.isNotEmpty()) {
                             item(key = "filter_and_search") {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing),
-                                    modifier = Modifier.padding(top = 4.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            LedgerFilter.entries.forEach { filter ->
-                                                val count = when (filter) {
-                                                    LedgerFilter.ALL -> allLedgers.size
-                                                    LedgerFilter.HAS_DUE -> allLedgers.count { it.balanceStatus == BalanceStatus.DUE }
-                                                    LedgerFilter.SETTLED -> allLedgers.count { it.balanceStatus != BalanceStatus.DUE }
-                                                }
-                                                val filterIcon = when (filter) {
-                                                    LedgerFilter.ALL -> AppIcons.ViewList
-                                                    LedgerFilter.HAS_DUE -> AppIcons.Clock
-                                                    LedgerFilter.SETTLED -> AppIcons.CheckCircle
-                                                }
-                                                DueBookFilterPill(
-                                                    label = "${filter.label} ($count)",
-                                                    selected = selectedFilter == filter,
-                                                    leadingIcon = filterIcon,
-                                                    onClick = { viewModel.onFilterSelected(filter) },
-                                                    modifier = Modifier.testTag("filter_${filter.name.lowercase()}")
-                                                )
-                                            }
-                                        }
-
-                                        DueBookIconButton(
-                                            onClick = viewModel::toggleSearchExpanded,
-                                            size = DueBookDimens.ChipHeight,
-                                            containerColor = if (isSearchExpanded) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surface
-                                            },
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isSearchExpanded) {
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline
-                                                }
-                                            ),
-                                            modifier = Modifier.testTag("search_toggle_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isSearchExpanded) AppIcons.Close else AppIcons.Search,
-                                                contentDescription = if (isSearchExpanded) "Close search" else "Search accounts",
-                                                tint = if (isSearchExpanded) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.size(DueBookDimens.IconMedium)
-                                            )
-                                        }
-                                    }
-
-                                    AnimatedVisibility(visible = isSearchExpanded) {
-                                        DueBookTextField(
-                                            value = searchQuery,
-                                            onValueChange = viewModel::onSearchQueryChanged,
-                                            placeholder = stringResource(R.string.search_hint),
-                                            leadingIcon = AppIcons.Search,
-                                            trailingContent = if (searchQuery.isNotEmpty()) {
-                                                {
-                                                    DueBookIconButton(
-                                                        onClick = { viewModel.onSearchQueryChanged("") },
-                                                        size = 28.dp
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = AppIcons.Close,
-                                                            contentDescription = "Clear search",
-                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.size(DueBookDimens.IconSmall)
-                                                        )
-                                                    }
-                                                }
-                                            } else null,
-                                            inputModifier = Modifier.testTag("search_accounts_input")
+                                FilterAndInlineSearchRow(
+                                    allLedgers = allLedgers,
+                                    selectedFilter = selectedFilter,
+                                    searchQuery = searchQuery,
+                                    isSearchExpanded = isSearchExpanded,
+                                    onFilterSelected = viewModel::onFilterSelected,
+                                    onSearchQueryChanged = viewModel::onSearchQueryChanged,
+                                    onSearchExpandedChange = { expanded ->
+                                        viewModel.setSearchExpanded(
+                                            expanded = expanded,
+                                            clearQuery = false
                                         )
-                                    }
-                                }
+                                    },
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
                             }
                         }
 
@@ -499,6 +445,327 @@ fun HomeScreen(
                     }
                 )
             }
+        )
+    }
+}
+
+@Composable
+private fun FilterAndInlineSearchRow(
+    allLedgers: List<Ledger>,
+    selectedFilter: LedgerFilter,
+    searchQuery: String,
+    isSearchExpanded: Boolean,
+    onFilterSelected: (LedgerFilter) -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onSearchExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchFocusRequester = remember { FocusRequester() }
+    val rowHeight = 42.dp
+    val controlShape = RoundedCornerShape(DueBookDimens.RadiusControl)
+
+    val searchFieldState = rememberTextFieldState(initialText = searchQuery)
+    val currentSearchQuery by rememberUpdatedState(searchQuery)
+    val currentOnSearchQueryChanged by rememberUpdatedState(onSearchQueryChanged)
+
+    LaunchedEffect(searchQuery) {
+        if (searchFieldState.text.toString() != searchQuery) {
+            searchFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
+        }
+    }
+
+    LaunchedEffect(searchFieldState) {
+        snapshotFlow { searchFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collect { next ->
+                if (next != currentSearchQuery) {
+                    currentOnSearchQueryChanged(next)
+                }
+            }
+    }
+
+    // Keep the search query displayed during collapse animation and clear it only once closed
+    // so the list and trailing clear icon do not jump mid-animation.
+    var hadExpandedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            hadExpandedOnce = true
+            delay(80L)
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: IllegalStateException) {
+                // Ignore if the field detached during rapid toggle.
+            }
+            keyboardController?.show()
+        } else {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+            if (hadExpandedOnce && currentSearchQuery.isNotEmpty()) {
+                delay(DueBookMotion.SEARCH_COLLAPSE_MS.toLong())
+                currentOnSearchQueryChanged("")
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(rowHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clipToBounds(),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isSearchExpanded,
+                enter = fadeIn(
+                    tween(
+                        durationMillis = DueBookMotion.SEARCH_EXPAND_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + slideInHorizontally(
+                    initialOffsetX = { -it / 6 },
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.SEARCH_EXPAND_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = fadeOut(
+                    tween(
+                        durationMillis = DueBookMotion.SEARCH_COLLAPSE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + slideOutHorizontally(
+                    targetOffsetX = { -it / 6 },
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.SEARCH_COLLAPSE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(controlShape)
+                        .background(scheme.surfaceVariant)
+                        .border(1.dp, scheme.outlineVariant, controlShape)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LedgerFilter.entries.forEach { filter ->
+                        val count = when (filter) {
+                            LedgerFilter.ALL -> allLedgers.size
+                            LedgerFilter.HAS_DUE -> allLedgers.count { it.balanceStatus == BalanceStatus.DUE }
+                            LedgerFilter.SETTLED -> allLedgers.count { it.balanceStatus != BalanceStatus.DUE }
+                        }
+                        val filterIcon = when (filter) {
+                            LedgerFilter.ALL -> AppIcons.ViewList
+                            LedgerFilter.HAS_DUE -> AppIcons.Clock
+                            LedgerFilter.SETTLED -> AppIcons.CheckCircle
+                        }
+                        SegmentedFilterItem(
+                            label = "${filter.label} ($count)",
+                            icon = filterIcon,
+                            selected = selectedFilter == filter,
+                            onClick = { onFilterSelected(filter) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("filter_${filter.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isSearchExpanded,
+                enter = fadeIn(
+                    tween(
+                        durationMillis = DueBookMotion.SEARCH_EXPAND_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.SEARCH_EXPAND_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = fadeOut(
+                    tween(
+                        durationMillis = DueBookMotion.SEARCH_COLLAPSE_MS - 40,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.SEARCH_COLLAPSE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(controlShape)
+                        .background(scheme.surface)
+                        .border(1.5.dp, scheme.primary, controlShape)
+                        .padding(horizontal = 10.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Search,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(DueBookDimens.IconMedium)
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (searchFieldState.text.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.search_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            state = searchFieldState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = scheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(scheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            onKeyboardAction = KeyboardActionHandler {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
+                                .testTag("search_accounts_input")
+                        )
+                    }
+                    if (searchQuery.isNotEmpty()) {
+                        DueBookIconButton(
+                            onClick = { onSearchQueryChanged("") },
+                            size = 26.dp
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Close,
+                                contentDescription = "Clear search",
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(DueBookDimens.IconSmall)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        DueBookIconButton(
+            onClick = { onSearchExpandedChange(!isSearchExpanded) },
+            size = rowHeight,
+            shape = controlShape,
+            containerColor = if (isSearchExpanded) {
+                scheme.primaryContainer
+            } else {
+                scheme.surface
+            },
+            border = BorderStroke(
+                1.dp,
+                if (isSearchExpanded) {
+                    scheme.primary.copy(alpha = 0.5f)
+                } else {
+                    scheme.outline
+                }
+            ),
+            modifier = Modifier.testTag("search_toggle_button")
+        ) {
+            AnimatedContent(
+                targetState = isSearchExpanded,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                },
+                label = "search_toggle_icon"
+            ) { expanded ->
+                Icon(
+                    imageVector = if (expanded) AppIcons.Close else AppIcons.Search,
+                    contentDescription = if (expanded) "Close search" else "Search accounts",
+                    tint = if (expanded) {
+                        scheme.onPrimaryContainer
+                    } else {
+                        scheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(DueBookDimens.IconMedium)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SegmentedFilterItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val itemShape = RoundedCornerShape(DueBookDimens.RadiusSmall - 1.dp)
+    val bg by animateColorAsState(
+        targetValue = if (selected) scheme.primaryContainer else Color.Transparent,
+        label = "seg_filter_bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) scheme.primary.copy(alpha = 0.40f) else Color.Transparent,
+        label = "seg_filter_border"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        label = "seg_filter_fg"
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = modifier
+            .pressBounceClickable(scaleDown = 0.96f, role = Role.Tab, onClick = onClick)
+            .clip(itemShape)
+            .background(bg)
+            .border(1.dp, border, itemShape)
+            .padding(horizontal = 6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

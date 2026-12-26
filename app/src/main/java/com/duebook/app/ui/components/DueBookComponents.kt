@@ -1,7 +1,10 @@
 package com.duebook.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -22,14 +25,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -399,10 +409,10 @@ fun DueBookTextField(
     allowedChars: String? = null,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     inputModifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val effectiveFocused = isFocusedOverride ?: focused
 
@@ -566,8 +576,18 @@ fun DueBookDialog(
         overlay = {
             Scrim(
                 scrimColor = finance.scrim,
-                enter = fadeIn(),
-                exit = fadeOut()
+                enter = fadeIn(
+                    tween(
+                        durationMillis = DueBookMotion.DIALOG_ENTER_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = fadeOut(
+                    tween(
+                        durationMillis = DueBookMotion.DIALOG_EXIT_MS,
+                        easing = FastOutLinearInEasing
+                    )
+                )
             )
         }
     ) {
@@ -580,8 +600,30 @@ fun DueBookDialog(
             contentAlignment = Alignment.Center
         ) {
             DialogPanel(
-                enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                exit = fadeOut() + scaleOut(targetScale = 0.92f),
+                enter = fadeIn(
+                    tween(
+                        durationMillis = DueBookMotion.DIALOG_ENTER_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + scaleIn(
+                    initialScale = 0.90f,
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.DIALOG_ENTER_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = fadeOut(
+                    tween(
+                        durationMillis = DueBookMotion.DIALOG_EXIT_MS,
+                        easing = FastOutLinearInEasing
+                    )
+                ) + scaleOut(
+                    targetScale = 0.92f,
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.DIALOG_EXIT_MS,
+                        easing = FastOutLinearInEasing
+                    )
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .shadow(16.dp, RoundedCornerShape(DueBookDimens.RadiusSheet))
@@ -679,7 +721,9 @@ fun DueBookBottomSheet(
             ) {}
         }
     ) {
-        Viewport {
+        Viewport(
+            windowInsets = WindowInsets.statusBars.union(WindowInsets.ime)
+        ) {
             Panel(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -689,7 +733,9 @@ fun DueBookBottomSheet(
                     .border(1.dp, scheme.outline, sheetShape)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime)),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(

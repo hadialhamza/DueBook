@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -55,6 +57,7 @@ import com.duebook.app.ui.theme.DarkBrandPrimary
 import com.duebook.app.ui.theme.DarkErrorCoral
 import com.duebook.app.ui.theme.DarkPaidGreen
 import com.duebook.app.ui.theme.DueBookDimens
+import com.duebook.app.ui.theme.DueBookMotion
 import com.duebook.app.ui.theme.GoldHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,40 +173,60 @@ fun DueBookNotificationHost(
     ) {
         AnimatedVisibility(
             visible = active != null && displayItem != null,
-            enter = fadeIn(tween(170)) +
+            enter = fadeIn(
+                tween(
+                    durationMillis = DueBookMotion.NOTIF_ENTER_FADE_MS,
+                    easing = FastOutSlowInEasing
+                )
+            ) +
                 scaleIn(
-                    initialScale = 0.65f,
+                    initialScale = 0.70f,
                     animationSpec = spring(
-                        dampingRatio = 0.72f,
-                        stiffness = Spring.StiffnessMedium
+                        dampingRatio = 0.74f,
+                        stiffness = Spring.StiffnessLow
                     )
                 ) +
                 expandHorizontally(
                     expandFrom = Alignment.CenterHorizontally,
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMediumLow
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.NOTIF_ENTER_DURATION_MS,
+                        easing = FastOutSlowInEasing
                     )
                 ) +
                 slideInVertically(
-                    initialOffsetY = { -it / 2 },
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMedium
+                    initialOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.NOTIF_ENTER_DURATION_MS,
+                        easing = FastOutSlowInEasing
                     )
                 ),
-            exit = fadeOut(tween(150)) +
+            exit = fadeOut(
+                tween(
+                    durationMillis = DueBookMotion.NOTIF_EXIT_FADE_MS,
+                    delayMillis = DueBookMotion.NOTIF_EXIT_FADE_DELAY_MS,
+                    easing = FastOutLinearInEasing
+                )
+            ) +
                 scaleOut(
-                    targetScale = 0.68f,
-                    animationSpec = tween(180)
+                    targetScale = 0.72f,
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.NOTIF_EXIT_DURATION_MS,
+                        easing = FastOutLinearInEasing
+                    )
                 ) +
                 shrinkHorizontally(
                     shrinkTowards = Alignment.CenterHorizontally,
-                    animationSpec = tween(200)
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.NOTIF_EXIT_DURATION_MS,
+                        easing = FastOutLinearInEasing
+                    )
                 ) +
                 slideOutVertically(
-                    targetOffsetY = { -it / 2 },
-                    animationSpec = tween(190)
+                    targetOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = DueBookMotion.NOTIF_EXIT_DURATION_MS,
+                        easing = FastOutLinearInEasing
+                    )
                 )
         ) {
             val item = displayItem ?: return@AnimatedVisibility
@@ -284,7 +307,8 @@ fun DueBookNotificationHost(
                 AnimatedContent(
                     targetState = item.message,
                     transitionSpec = {
-                        fadeIn(tween(140)) togetherWith fadeOut(tween(110))
+                        fadeIn(tween(DueBookMotion.NOTIF_TEXT_ENTER_MS)) togetherWith
+                            fadeOut(tween(DueBookMotion.NOTIF_TEXT_EXIT_MS))
                     },
                     label = "bubble_message"
                 ) { text ->

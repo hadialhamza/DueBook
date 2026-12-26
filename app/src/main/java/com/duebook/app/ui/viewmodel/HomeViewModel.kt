@@ -59,8 +59,14 @@ class HomeViewModel(
 
     fun toggleSearchExpanded() {
         val next = !_isSearchExpanded.value
-        _isSearchExpanded.value = next
-        if (!next) _searchQuery.value = ""
+        setSearchExpanded(expanded = next, clearQuery = !next)
+    }
+
+    fun setSearchExpanded(expanded: Boolean, clearQuery: Boolean = !expanded) {
+        _isSearchExpanded.value = expanded
+        if (!expanded && clearQuery) {
+            _searchQuery.value = ""
+        }
     }
 
     fun onSearchQueryChanged(value: String) {
