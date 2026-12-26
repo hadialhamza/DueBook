@@ -28,7 +28,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.composeunstyled.DialogHost
-import com.composeunstyled.ModalBottomSheetHost
 import com.duebook.app.data.DueBookRepository
 import com.duebook.app.model.ThemeMode
 import com.duebook.app.model.UserProfile
@@ -43,6 +42,9 @@ import com.duebook.app.ui.viewmodel.HomeViewModel
 import com.duebook.app.ui.viewmodel.LedgerDetailViewModel
 import com.duebook.app.ui.viewmodel.ProfileViewModel
 import com.duebook.app.util.ShareImageGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 const val ROUTE_HOME = "home"
 const val ROUTE_PROFILE = "profile"
@@ -65,7 +67,10 @@ fun DueBookApp() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
                 repository.flushPendingBackupIfNeeded()
-                ShareImageGenerator.cleanupExpired(context.applicationContext)
+                val appContext = context.applicationContext
+                CoroutineScope(Dispatchers.IO).launch {
+                    ShareImageGenerator.cleanupExpired(appContext)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -92,89 +97,87 @@ fun DueBookApp() {
 
     DueBookTheme(darkTheme = useDarkTheme) {
         DialogHost {
-            ModalBottomSheetHost {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = ROUTE_HOME,
-                        enterTransition = {
-                            slideInHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> width / 4 } +
-                                fadeIn(animationSpec = DueBookMotion.NavFadeSpec)
-                        },
-                        exitTransition = {
-                            slideOutHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> -width / 6 } +
-                                fadeOut(animationSpec = DueBookMotion.NavFadeSpec)
-                        },
-                        popEnterTransition = {
-                            slideInHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> -width / 6 } +
-                                fadeIn(animationSpec = DueBookMotion.NavFadeSpec)
-                        },
-                        popExitTransition = {
-                            slideOutHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> width / 4 } +
-                                fadeOut(animationSpec = DueBookMotion.NavFadeSpec)
-                        }
-                    ) {
-                        composable(route = ROUTE_HOME) {
-                            HomeScreen(
-                                viewModel = homeViewModel,
-                                googleDisplayName = profile.googleName,
-                                googleEmail = profile.googleEmail,
-                                googlePhotoUrl = profile.googlePhotoUrl,
-                                onOpenLedger = { ledgerId ->
-                                    navController.navigate("ledger/$ledgerId") {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onOpenProfile = {
-                                    navController.navigate(ROUTE_PROFILE) {
-                                        launchSingleTop = true
-                                    }
+            Box(modifier = Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = ROUTE_HOME,
+                    enterTransition = {
+                        slideInHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> width / 4 } +
+                            fadeIn(animationSpec = DueBookMotion.NavFadeSpec)
+                    },
+                    exitTransition = {
+                        slideOutHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> -width / 6 } +
+                            fadeOut(animationSpec = DueBookMotion.NavFadeSpec)
+                    },
+                    popEnterTransition = {
+                        slideInHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> -width / 6 } +
+                            fadeIn(animationSpec = DueBookMotion.NavFadeSpec)
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = DueBookMotion.NavSlideSpec) { width -> width / 4 } +
+                            fadeOut(animationSpec = DueBookMotion.NavFadeSpec)
+                    }
+                ) {
+                    composable(route = ROUTE_HOME) {
+                        HomeScreen(
+                            viewModel = homeViewModel,
+                            googleDisplayName = profile.googleName,
+                            googleEmail = profile.googleEmail,
+                            googlePhotoUrl = profile.googlePhotoUrl,
+                            onOpenLedger = { ledgerId ->
+                                navController.navigate("ledger/$ledgerId") {
+                                    launchSingleTop = true
                                 }
-                            )
-                        }
-
-                        composable(route = ROUTE_PROFILE) {
-                            val profileViewModel: ProfileViewModel = viewModel(
-                                factory = viewModelFactory {
-                                    initializer {
-                                        val app = checkNotNull(this[APPLICATION_KEY])
-                                        ProfileViewModel(DueBookRepository.getInstance(app))
-                                    }
+                            },
+                            onOpenProfile = {
+                                navController.navigate(ROUTE_PROFILE) {
+                                    launchSingleTop = true
                                 }
-                            )
-                            ProfileScreen(
-                                viewModel = profileViewModel,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-
-                        composable(
-                            route = ROUTE_LEDGER_DETAIL,
-                            arguments = listOf(navArgument("ledgerId") { type = NavType.StringType })
-                        ) { backStackEntry ->
-                            val ledgerId = backStackEntry.arguments?.getString("ledgerId").orEmpty()
-                            val detailViewModel: LedgerDetailViewModel = viewModel(
-                                key = "ledger_$ledgerId",
-                                factory = viewModelFactory {
-                                    initializer {
-                                        val app = checkNotNull(this[APPLICATION_KEY])
-                                        LedgerDetailViewModel(DueBookRepository.getInstance(app), ledgerId)
-                                    }
-                                }
-                            )
-                            LedgerDetailScreen(
-                                viewModel = detailViewModel,
-                                sharedByName = profile.displayName.ifBlank { profile.googleName },
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
+                            }
+                        )
                     }
 
-                    DueBookNotificationHost(
-                        notifier = notifier,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
+                    composable(route = ROUTE_PROFILE) {
+                        val profileViewModel: ProfileViewModel = viewModel(
+                            factory = viewModelFactory {
+                                initializer {
+                                    val app = checkNotNull(this[APPLICATION_KEY])
+                                    ProfileViewModel(DueBookRepository.getInstance(app))
+                                }
+                            }
+                        )
+                        ProfileScreen(
+                            viewModel = profileViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(
+                        route = ROUTE_LEDGER_DETAIL,
+                        arguments = listOf(navArgument("ledgerId") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val ledgerId = backStackEntry.arguments?.getString("ledgerId").orEmpty()
+                        val detailViewModel: LedgerDetailViewModel = viewModel(
+                            key = "ledger_$ledgerId",
+                            factory = viewModelFactory {
+                                initializer {
+                                    val app = checkNotNull(this[APPLICATION_KEY])
+                                    LedgerDetailViewModel(DueBookRepository.getInstance(app), ledgerId)
+                                }
+                            }
+                        )
+                        LedgerDetailScreen(
+                            viewModel = detailViewModel,
+                            sharedByName = profile.displayName.ifBlank { profile.googleName },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                 }
+
+                DueBookNotificationHost(
+                    notifier = notifier,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             }
         }
     }

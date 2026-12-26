@@ -146,18 +146,7 @@ object GoogleDriveAuthHelper {
             return DriveAuthOutcome.Error("Google did not return an access token.")
         }
 
-        val signInAccount = result.toGoogleSignInAccount()
-        var info: GoogleAccountInfo? = signInAccount?.email?.takeIf { it.isNotBlank() }?.let { email ->
-            GoogleAccountInfo(
-                email = email,
-                name = signInAccount.displayName.orEmpty(),
-                photoUrl = signInAccount.photoUrl?.toString()
-            )
-        }
-
-        if (fetchProfile && info == null) {
-            info = fetchUserInfo(token)
-        }
+        val info = if (fetchProfile) fetchUserInfo(token) else null
         return DriveAuthOutcome.Authorized(
             accessToken = token,
             accountInfo = info

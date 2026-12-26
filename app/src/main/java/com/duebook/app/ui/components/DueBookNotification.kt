@@ -135,8 +135,8 @@ class DueBookNotifier {
  */
 @Composable
 fun DueBookNotificationHost(
-    notifier: DueBookNotifier = DueBookNotifier.shared,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notifier: DueBookNotifier = DueBookNotifier.shared
 ) {
     val active by notifier.current.collectAsStateWithLifecycle()
     var lastShown by remember { mutableStateOf<DueBookNotification?>(null) }
@@ -221,11 +221,14 @@ fun DueBookNotificationHost(
                     .background(scheme.inverseSurface)
                     .border(1.dp, accentColor.copy(alpha = 0.34f), bubbleShape)
                     .pointerInput(item.id) {
+                        var currentDragY = 0f
                         detectVerticalDragGestures(
+                            onDragStart = { currentDragY = dragOffsetY.value },
                             onDragEnd = {
-                                if (dragOffsetY.value <= -dismissThresholdPx) {
+                                if (currentDragY <= -dismissThresholdPx) {
                                     notifier.dismiss(item.id)
                                 } else {
+                                    currentDragY = 0f
                                     scope.launch {
                                         dragOffsetY.animateTo(
                                             targetValue = 0f,
@@ -238,15 +241,17 @@ fun DueBookNotificationHost(
                                 }
                             },
                             onDragCancel = {
+                                currentDragY = 0f
                                 scope.launch {
                                     dragOffsetY.animateTo(0f)
                                 }
                             },
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
-                                val next = (dragOffsetY.value + dragAmount)
+                                currentDragY = (currentDragY + dragAmount)
                                     .coerceAtMost(maxDownRubberPx)
-                                scope.launch { dragOffsetY.snapTo(next) }
+                                val target = currentDragY
+                                scope.launch { dragOffsetY.snapTo(target) }
                             }
                         )
                     }

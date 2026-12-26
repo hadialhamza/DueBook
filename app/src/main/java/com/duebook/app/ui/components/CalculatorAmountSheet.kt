@@ -309,13 +309,9 @@ fun CalculatorAmountSheet(
 
             DueBookTextField(
                 value = amountInput,
-                onValueChange = { next ->
-                    if (next.length <= DueBookRepository.MAX_EXPRESSION_LENGTH &&
-                        next.all { it.isDigit() || it in "+-*/×÷., ()" }
-                    ) {
-                        amountInput = next
-                    }
-                },
+                onValueChange = { amountInput = it },
+                maxLength = DueBookRepository.MAX_EXPRESSION_LENGTH,
+                allowedChars = "0123456789+-−*/×÷., ()",
                 label = "Amount or calculation ($BDT_SYMBOL)",
                 placeholder = "e.g. 120 + 45 + 30",
                 textStyle = MaterialTheme.typography.titleLarge.copy(
@@ -530,7 +526,7 @@ fun CalculatorAmountSheet(
                                 color = scheme.onSurfaceVariant
                             )
                         }
-                        val applyEnabled = evaluatedPaisa != null && eval.hasOperators
+                        val applyEnabled = evaluatedPaisa != null && eval.hasOperators && !eval.isIncomplete
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -565,7 +561,8 @@ fun CalculatorAmountSheet(
 
             DueBookTextField(
                 value = noteInput,
-                onValueChange = { if (it.length <= DueBookRepository.MAX_NOTE_LENGTH) noteInput = it },
+                onValueChange = { noteInput = it },
+                maxLength = DueBookRepository.MAX_NOTE_LENGTH,
                 label = "Note / Items (optional)",
                 placeholder = if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

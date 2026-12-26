@@ -1,10 +1,12 @@
 package com.duebook.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import androidx.core.graphics.scale
 import androidx.room.withTransaction
 import com.duebook.app.auth.DriveAuthOutcome
 import com.duebook.app.auth.GoogleDriveAuthHelper
@@ -74,6 +76,8 @@ class DueBookRepository(
         private const val AUTO_BACKUP_DEBOUNCE_MS = 4000L
         private const val TAG = "DueBookRepo"
 
+        // Always initialized with context.applicationContext below, so no Activity leak can occur.
+        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: DueBookRepository? = null
 
@@ -137,24 +141,32 @@ class DueBookRepository(
             val tempFile = File(context.filesDir, "profile_avatar_tmp_$timestamp.jpg")
             val finalFile = File(context.filesDir, "profile_avatar_$timestamp.jpg")
 
-            val decoded = decodeSampledBitmap(sourceUri, maxSizePx = 512)
-            if (decoded != null) {
-                try {
-                    tempFile.outputStream().use { out ->
-                        decoded.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            try {
+                val decoded = decodeSampledBitmap(sourceUri, maxSizePx = 512)
+                if (decoded != null) {
+                    try {
+                        tempFile.outputStream().use { out ->
+                            if (!decoded.compress(Bitmap.CompressFormat.JPEG, 85, out)) {
+                                throw IllegalStateException("Unable to encode selected image.")
+                            }
+                        }
+                    } finally {
+                        decoded.recycle()
                     }
-                } finally {
-                    decoded.recycle()
+                } else {
+                    context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: return@withContext Result.failure(IllegalStateException("Unable to read selected image."))
                 }
-            } else {
-                context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                    tempFile.outputStream().use { output -> input.copyTo(output) }
-                } ?: return@withContext Result.failure(IllegalStateException("Unable to read selected image."))
-            }
 
-            if (!tempFile.renameTo(finalFile)) {
-                tempFile.copyTo(finalFile, overwrite = true)
-                tempFile.delete()
+                if (!tempFile.renameTo(finalFile)) {
+                    tempFile.copyTo(finalFile, overwrite = true)
+                    tempFile.delete()
+                }
+            } finally {
+                if (tempFile.exists()) {
+                    deleteFileQuietly(tempFile.absolutePath)
+                }
             }
 
             val oldPath = database.withTransaction {
@@ -163,7 +175,7 @@ class DueBookRepository(
                 current.customAvatarPath
             }
             if (!oldPath.isNullOrBlank() && oldPath != finalFile.absolutePath) {
-                runCatching { File(oldPath).delete() }
+                deleteFileQuietly(oldPath)
             }
             Result.success(finalFile.absolutePath)
         } catch (e: CancellationException) {
@@ -195,7 +207,7 @@ class DueBookRepository(
             val scale = maxSizePx.toFloat() / maxDim.toFloat()
             val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
             val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
-            val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
+            val scaled = raw.scale(targetW, targetH)
             if (scaled !== raw) raw.recycle()
             scaled
         } catch (_: Exception) {
@@ -210,7 +222,15 @@ class DueBookRepository(
             current.customAvatarPath
         }
         if (!oldPath.isNullOrBlank()) {
-            runCatching { File(oldPath).delete() }
+            deleteFileQuietly(oldPath)
+        }
+    }
+
+    private fun deleteFileQuietly(path: String) {
+        try {
+            File(path).delete()
+        } catch (_: Exception) {
+            // Best-effort cleanup of replaced/cleared avatar files.
         }
     }
 
@@ -566,8 +586,10 @@ class DueBookRepository(
 
     suspend fun disconnectGoogleAccount() = withContext(Dispatchers.IO) {
         debounceBackupJob?.cancel()
-        dao.clearGoogleAccount()
-        _backupState.value = BackupState.Idle
+        backupMutex.withLock {
+            dao.clearGoogleAccount()
+            _backupState.value = BackupState.Idle
+        }
     }
 
     suspend fun hasLocalData(): Boolean = withContext(Dispatchers.IO) {

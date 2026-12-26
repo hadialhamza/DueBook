@@ -99,7 +99,11 @@ class ProfileViewModel(
     fun onGoogleAuthorized(accessToken: String, accountInfo: GoogleAccountInfo?) {
         viewModelScope.launch {
             val resolvedEmail = accountInfo?.email?.takeIf { it.isNotBlank() }
-                ?: profile.value.googleEmail.ifBlank { "Connected Google account" }
+                ?: profile.value.googleEmail.takeIf { it.isNotBlank() }
+            if (resolvedEmail == null) {
+                notifier.error("Could not fetch your Google account email. Please try again.")
+                return@launch
+            }
             val resolvedName = accountInfo?.name.orEmpty().ifBlank { profile.value.googleName }
             val resolvedPhoto = accountInfo?.photoUrl ?: profile.value.googlePhotoUrl
 

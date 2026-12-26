@@ -317,7 +317,8 @@ fun ProfileScreen(
 
                                 DueBookTextField(
                                     value = nameInput,
-                                    onValueChange = { if (it.length <= 50) nameInput = it },
+                                    onValueChange = { nameInput = it },
+                                    maxLength = 50,
                                     label = "Display Name",
                                     placeholder = "Your name or shop name",
                                     leadingIcon = AppIcons.AccountCircle,
@@ -327,7 +328,8 @@ fun ProfileScreen(
 
                                 DueBookTextField(
                                     value = bioInput,
-                                    onValueChange = { if (it.length <= 100) bioInput = it },
+                                    onValueChange = { bioInput = it },
+                                    maxLength = 100,
                                     label = "Short note / bio (optional)",
                                     placeholder = "e.g. Monthly household & shop tracker",
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

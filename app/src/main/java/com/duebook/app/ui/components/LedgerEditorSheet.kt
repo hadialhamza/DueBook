@@ -88,7 +88,8 @@ fun LedgerEditorSheet(
 
             DueBookTextField(
                 value = name,
-                onValueChange = { if (it.length <= DueBookRepository.MAX_NAME_LENGTH) name = it },
+                onValueChange = { name = it },
+                maxLength = DueBookRepository.MAX_NAME_LENGTH,
                 label = "Shop or person name",
                 placeholder = "e.g. Corner Grocery, Rahim Bhai",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -121,13 +122,9 @@ fun LedgerEditorSheet(
 
             DueBookTextField(
                 value = openingDueInput,
-                onValueChange = { next ->
-                    if (next.length <= DueBookRepository.MAX_EXPRESSION_LENGTH &&
-                        next.all { it.isDigit() || it in "+-*/×÷., ()" }
-                    ) {
-                        openingDueInput = next
-                    }
-                },
+                onValueChange = { openingDueInput = it },
+                maxLength = DueBookRepository.MAX_EXPRESSION_LENGTH,
+                allowedChars = "0123456789+-−*/×÷., ()",
                 label = "Previous due ($BDT_SYMBOL, optional)",
                 placeholder = "0 or e.g. 250 + 180",
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
@@ -164,7 +161,8 @@ fun LedgerEditorSheet(
 
             DueBookTextField(
                 value = phone,
-                onValueChange = { if (it.length <= DueBookRepository.MAX_PHONE_LENGTH) phone = it },
+                onValueChange = { phone = it },
+                maxLength = DueBookRepository.MAX_PHONE_LENGTH,
                 label = "Phone number (optional)",
                 placeholder = "For quick contact reference",
                 leadingIcon = AppIcons.Phone,
@@ -174,7 +172,8 @@ fun LedgerEditorSheet(
 
             DueBookTextField(
                 value = address,
-                onValueChange = { if (it.length <= DueBookRepository.MAX_ADDRESS_LENGTH) address = it },
+                onValueChange = { address = it },
+                maxLength = DueBookRepository.MAX_ADDRESS_LENGTH,
                 label = "Address (optional)",
                 placeholder = "e.g. House 12, Market Road",
                 leadingIcon = AppIcons.Location,
@@ -184,7 +183,8 @@ fun LedgerEditorSheet(
 
             DueBookTextField(
                 value = note,
-                onValueChange = { if (it.length <= DueBookRepository.MAX_NOTE_LENGTH) note = it },
+                onValueChange = { note = it },
+                maxLength = DueBookRepository.MAX_NOTE_LENGTH,
                 label = "Note (optional)",
                 placeholder = "e.g. Monthly groceries, settles on 1st",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

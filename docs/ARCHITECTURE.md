@@ -10,7 +10,7 @@ DueBook (`com.duebook.app`, v2.0, `versionCode = 3`) is a **local-first, zero-ba
 - **Exact monetary math:** All monetary values are stored and calculated in integer minor units (`Long` paisa, where `৳ 1.00 = 100 paisa`) via `util/Money.kt` to avoid floating-point precision drift.
 - **Normalized ledger totals:** `totalDueAddedPaisa` and `totalPaidPaisa` are not stored on `ledgers`; they are computed live via SQL `LEFT JOIN` + `SUM(CASE WHEN ...)` into the `LedgerWithTotals` projection.
 - **Backup & recovery:** A single JSON snapshot (`duebook_backup_v1.json`, `schemaVersion = 2`) stored in the user's hidden, app-private **Google Drive `appDataFolder`**.
-- **Custom non-Material UI stack:** Built with **Compose Unstyled (`2.11.0`)**, **Haze (`2.2.0` frosted-glass blur with API 24–30 fallback)**, **45 curated Phosphor Icons (`Regular`/`Bold`/`Duotone`)** compiled directly in `AppIcons.kt`, and **official 4-weight static fonts** (`Plus Jakarta Sans` + `JetBrains Mono`).
+- **Custom non-Material UI stack:** Built with **Compose Unstyled (`2.11.0`, including `UnstyledDrawer`)**, **Haze (`2.3.0` frosted-glass blur with API 24–30 fallback)**, **45 curated Phosphor Icons (`Regular`/`Bold`/`Duotone`)** compiled directly in `AppIcons.kt`, and **official 4-weight static fonts** (`Plus Jakarta Sans` + `JetBrains Mono`).
 - **No Firebase / No backend server / No Play Store requirement.**
 - **No heavy networking/icon SDKs:** Uses Android's built-in `HttpURLConnection`, `org.json`, and local vector definitions (`AppIcons.kt`) instead of Retrofit, OkHttp, Drive SDK, or `material-icons-extended`.
 
@@ -44,11 +44,11 @@ DueBookRepository (single source of truth & auto-backup orchestrator)
 | `data/backup/BackupSerializer.kt` | Versioned JSON serialization/deserialization (`CURRENT_SCHEMA_VERSION = 2`) using `Long` paisa fields (`openingDuePaisa`, `amountPaisa`). Drops orphaned/oversized entries and deduplicates IDs. |
 | `data/backup/GoogleDriveBackupClient.kt` | Minimal Drive REST API v3 client (`findBackupFile`, `downloadBackup`, `uploadBackup` via multipart POST or media PATCH). Bounded timeouts (`10s` connect / `20s` read). |
 | `model/LedgerModels.kt` | Domain models (`UserProfile`, `Ledger`, `LedgerSummary`, `LedgerEntry`, `DriveBackupSummary`), enums, `BackupDotStatus`, `BackupState`, `UiState`, plus `computeRunningBalances()` and `effectiveRemainingDueForEntry()`. |
-| `ui/DueBookApp.kt` | Theme selection, `DialogHost` & `ModalBottomSheetHost` (Compose Unstyled portals), `LifecycleEventObserver(ON_START)` pending-backup flush, and `NavHost` with custom slide/fade transitions. |
+| `ui/DueBookApp.kt` | Theme selection, `DialogHost` (Compose Unstyled portal), `LifecycleEventObserver(ON_START)` pending-backup flush & expired share-image cleanup, and `NavHost` with custom slide/fade transitions. |
 | `ui/screens/HomeScreen.kt` | Haze frosted-glass header with new Emerald-Gold logo & backup status dot, Emerald gradient hero card with gold accent & `AnimatedContent` total, filter pills, expandable `DueBookTextField` search, `LedgerCard` list, Phosphor `Duotone` watermark empty states, and custom gradient FAB. |
 | `ui/screens/LedgerDetailScreen.kt` | Haze glass top & bottom action bars, balance breakdown card (`onDueContainer`/`onPaidContainer` WCAG AA contrast + tap-to-dial / long-press-to-copy phone), filter pills, date-grouped timeline with chronological running balances, `DueBookPopoverMenu`, and `DueBookDialog`. |
 | `ui/screens/ProfileScreen.kt` | Haze glass top bar, profile editor (`DueBookTextField` + avatar picker), theme/sort pills, Google Drive auto-backup card, manual backup/restore buttons, `DueBookDialog` restore confirmation, and disconnect action. |
-| `ui/components/DueBookComponents.kt` | Shared custom fintech UI kit: `pressBounceClickable`, `dueBookGlass`, `DueBookButton`, `DueBookIconButton`, `DueBookCard`, `DueBookFilterPill`, `DueBookTextField`, `DueBookDialog`, `DueBookBottomSheet`, `DueBookPopoverMenu`, `DueBookMenuItem`, and `DueBookWatermarkEmptyState`. |
+| `ui/components/DueBookComponents.kt` | Shared custom fintech UI kit: `pressBounceClickable`, `dueBookGlass`, `DueBookButton`, `DueBookIconButton`, `DueBookCard`, `DueBookFilterPill`, `DueBookTextField` (`TextFieldState`), `DueBookDialog`, `DueBookBottomSheet` (`UnstyledDrawer`), `DueBookPopoverMenu`, `DueBookMenuItem`, and `DueBookWatermarkEmptyState`. |
 | `ui/components/AppIcons.kt` | 45 curated Phosphor Icons (`Regular`, `Bold`, `Duotone`) compiled directly as `ImageVector`s (~24 KB total, replacing both Material Icons and `material-icons-extended`). |
 | `ui/components/CalculatorAmountSheet.kt` | `DueBookBottomSheet` for adding/editing entries with custom keypad, `Paid All`, timezone-safe `DatePickerDialog`, incomplete-expression guard, and WCAG-safe Delete chip/dialog. |
 | `ui/components/LedgerEditorSheet.kt` | `DueBookBottomSheet` for creating/editing ledger accounts using `DueBookTextField` and `DueBookFilterPill` with opening-due expression evaluation. |
@@ -94,15 +94,14 @@ DueBookRepository (single source of truth & auto-backup orchestrator)
 
 - **Local release build (Windows):** `.\build-release.ps1` (or `-Clean`). Output copied to `.\DueBook-release.apk` and verified with `apksigner`.
 - **Release optimizations:** `isMinifyEnabled = true`, `isShrinkResources = true`, `isCrunchPngs = true`, `enableV1Signing = false`, `enableV2Signing = true`, `dependenciesInfo { includeInApk = false }`.
-- **ProGuard (`app/proguard-rules.pro`):** Keeps `com.duebook.app.model.**`, `com.duebook.app.data.local.**`, and `RoomDatabase` constructors (`-dontrepackage` enabled for AGP 9.1 compatibility).
+- **ProGuard (`app/proguard-rules.pro`):** Keeps `com.duebook.app.model.**`, `com.duebook.app.data.local.**`, and `RoomDatabase` constructors (`-dontrepackage` enabled for AGP 9.x compatibility).
 - **Tests:** Run `.\gradlew.bat :app:testDebugUnitTest`.
 
 ## 6. Known Notes / Future Improvements
 
 - `DueBookDatabase` currently uses `fallbackToDestructiveMigration(dropAllTables = true)` with `exportSchema = false` at `version = 3`. Before bumping schema to `version = 4`, add explicit Room `Migration` objects and consider setting `exportSchema = true`.
 - `BackupSerializer.deserialize()` expects `schemaVersion = 2` integer paisa fields (`openingDuePaisa`, `amountPaisa`).
-- `UnstyledModalBottomSheet` in Compose Unstyled `2.11.0` emits deprecation warnings targeting 3.0 (suggesting migration to `UnstyledDrawer`). Works cleanly today; migrate when upgrading to Compose Unstyled 3.x.
-- `composeunstyled-text-field` is listed in Gradle dependencies but `DueBookTextField` uses Compose Foundation's `BasicTextField` directly — can be trimmed in a cleanup pass.
+- `DueBookNotificationHost` sits inside the Activity `Box` above `NavHost` (above all screens, though modal `UnstyledDrawer`/`UnstyledDialog` windows draw above Activity content when open).
 
 ## 7. Rules for AI Coding Agents
 

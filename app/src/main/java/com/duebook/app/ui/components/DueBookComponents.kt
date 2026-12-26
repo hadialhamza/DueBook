@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +34,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -43,12 +46,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -67,16 +74,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.DialogPanel
 import com.composeunstyled.DialogProperties
+import com.composeunstyled.DrawerPlacement
+import com.composeunstyled.DrawerPresentation
+import com.composeunstyled.DrawerSnapPoint
+import com.composeunstyled.DrawerSnapPoints
 import com.composeunstyled.DropdownMenuPanel
-import com.composeunstyled.ModalBottomSheetProperties
+import com.composeunstyled.Overlay
+import com.composeunstyled.Panel
 import com.composeunstyled.Scrim
-import com.composeunstyled.Sheet
-import com.composeunstyled.SheetDetent
 import com.composeunstyled.UnstyledButton
 import com.composeunstyled.UnstyledDialog
+import com.composeunstyled.UnstyledDrawer
+import com.composeunstyled.UnstyledDrawerState
 import com.composeunstyled.UnstyledDropdownMenu
-import com.composeunstyled.UnstyledModalBottomSheet
-import com.composeunstyled.rememberModalBottomSheetState
+import com.composeunstyled.Viewport
 import com.duebook.app.ui.theme.DueBookDimens
 import com.duebook.app.ui.theme.DueBookMotion
 import com.duebook.app.ui.theme.LocalFinanceColors
@@ -84,6 +95,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 // =============================================================================
 // DueBook Custom Non-Material UI Kit
@@ -123,7 +135,7 @@ fun Modifier.pressBounceClickable(
 }
 
 /**
- * Soft translucent frosted-glass container powered by Haze 2.2 (with graceful fallback on API 24-30).
+ * Soft translucent frosted-glass container powered by Haze 2.3 (with graceful fallback on API 24-30).
  */
 @Composable
 fun Modifier.dueBookGlass(
@@ -383,6 +395,8 @@ fun DueBookTextField(
     readOnly: Boolean = false,
     showCursor: Boolean = true,
     isFocusedOverride: Boolean? = null,
+    maxLength: Int? = null,
+    allowedChars: String? = null,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     inputModifier: Modifier = Modifier
@@ -391,6 +405,58 @@ fun DueBookTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val effectiveFocused = isFocusedOverride ?: focused
+
+    val textFieldState = rememberTextFieldState(initialText = value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    var lastEmittedValue by remember { mutableStateOf(value) }
+
+    val inputTransformation = remember(maxLength, allowedChars) {
+        if (maxLength == null && allowedChars == null) {
+            null
+        } else {
+            InputTransformation {
+                val originalLen = originalText.length
+                val text = asCharSequence()
+                // Only reject when growing past maxLength so existing over-limit text can still be edited/deleted.
+                val exceedsLength = maxLength != null && text.length > maxLength && text.length > originalLen
+                var hasInvalidInsertedChar = false
+                if (allowedChars != null) {
+                    for (i in 0 until changes.changeCount) {
+                        val range = changes.getRange(i)
+                        for (idx in range.min until range.max) {
+                            if (idx < text.length && text[idx] !in allowedChars) {
+                                hasInvalidInsertedChar = true
+                                break
+                            }
+                        }
+                        if (hasInvalidInsertedChar) break
+                    }
+                }
+                if (exceedsLength || hasInvalidInsertedChar) {
+                    revertAllChanges()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(value) {
+        if (value != lastEmittedValue && textFieldState.text.toString() != value) {
+            lastEmittedValue = value
+            textFieldState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collect { next ->
+                if (next != currentValue) {
+                    lastEmittedValue = next
+                    currentOnValueChange(next)
+                }
+            }
+    }
 
     val borderColor by animateColorAsState(
         targetValue = when {
@@ -414,13 +480,13 @@ fun DueBookTextField(
         }
 
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            state = textFieldState,
             enabled = enabled,
             readOnly = readOnly,
-            singleLine = singleLine,
+            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
             textStyle = textStyle.copy(color = scheme.onSurface),
             keyboardOptions = keyboardOptions,
+            inputTransformation = inputTransformation,
             cursorBrush = SolidColor(
                 when {
                     !showCursor -> Color.Transparent
@@ -430,7 +496,7 @@ fun DueBookTextField(
             ),
             interactionSource = interactionSource,
             modifier = inputModifier.fillMaxWidth(),
-            decorationBox = { innerTextField ->
+            decorator = TextFieldDecorator { innerTextField ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -451,7 +517,7 @@ fun DueBookTextField(
                         )
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty() && !placeholder.isNullOrBlank()) {
+                        if (textFieldState.text.isEmpty() && !placeholder.isNullOrBlank()) {
                             Text(
                                 text = placeholder,
                                 style = textStyle,
@@ -556,7 +622,7 @@ fun DueBookDialog(
 }
 
 /**
- * Custom Compose Unstyled ModalBottomSheet with smooth spring slide-up and drag handle.
+ * Custom Compose Unstyled Drawer (modal bottom sheet) with smooth slide-up and drag handle.
  */
 @Composable
 fun DueBookBottomSheet(
@@ -565,13 +631,29 @@ fun DueBookBottomSheet(
     dismissEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(
-        initialDetent = if (visible) SheetDetent.FullyExpanded else SheetDetent.Hidden,
-        detents = listOf(SheetDetent.Hidden, SheetDetent.FullyExpanded),
-        confirmDetentChange = { detent ->
-            if (detent == SheetDetent.Hidden && !dismissEnabled) false else true
+    val currentDismissEnabled by rememberUpdatedState(dismissEnabled)
+    val snapPoints = remember {
+        DrawerSnapPoints<Boolean> {
+            false at DrawerSnapPoint.Zero
+            true at DrawerSnapPoint.ContentSize
         }
-    )
+    }
+    val drawerState = remember(snapPoints) {
+        UnstyledDrawerState(
+            initialValue = visible,
+            snapPoints = snapPoints,
+            confirmValueChange = { change ->
+                if (!change.targetValue && !currentDismissEnabled) false else true
+            }
+        )
+    }
+
+    LaunchedEffect(visible) {
+        if (drawerState.targetValue != visible) {
+            drawerState.animateTo(visible)
+        }
+    }
+
     val scheme = MaterialTheme.colorScheme
     val finance = LocalFinanceColors.current
     val sheetShape = RoundedCornerShape(
@@ -579,40 +661,47 @@ fun DueBookBottomSheet(
         topEnd = DueBookDimens.RadiusSheet
     )
 
-    UnstyledModalBottomSheet(
-        state = sheetState,
-        enabled = dismissEnabled,
-        properties = ModalBottomSheetProperties(dismissOnBackPress = dismissEnabled, dismissOnClickOutside = dismissEnabled),
-        onDismiss = { if (dismissEnabled) onDismiss() },
+    UnstyledDrawer(
+        state = drawerState,
+        placement = DrawerPlacement.Bottom,
+        presentation = DrawerPresentation.Modal,
+        gesturesEnabled = dismissEnabled,
+        dismissOnNavigateBack = dismissEnabled,
+        dismissOnClickOutside = dismissEnabled,
+        onDismissed = { if (dismissEnabled) onDismiss() },
         overlay = {
-            Scrim(
-                scrimColor = finance.scrim,
+            Overlay(
                 enter = fadeIn(),
-                exit = fadeOut()
-            )
+                exit = fadeOut(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(finance.scrim)
+            ) {}
         }
     ) {
-        Sheet(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(20.dp, sheetShape)
-                .clip(sheetShape)
-                .background(scheme.surface)
-                .border(1.dp, scheme.outline, sheetShape)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+        Viewport {
+            Panel(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(20.dp, sheetShape)
+                    .clip(sheetShape)
+                    .background(scheme.surface)
+                    .border(1.dp, scheme.outline, sheetShape)
             ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 10.dp, bottom = 6.dp)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(scheme.onSurfaceVariant.copy(alpha = 0.28f))
-                )
-                content()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 10.dp, bottom = 6.dp)
+                            .width(38.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(scheme.onSurfaceVariant.copy(alpha = 0.28f))
+                    )
+                    content()
+                }
             }
         }
     }

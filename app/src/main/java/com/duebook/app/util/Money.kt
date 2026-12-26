@@ -18,8 +18,6 @@ object Money {
     const val MAX_SINGLE_AMOUNT_PAISA = 10_000_000_000L   // ৳ 100,000,000.00
     const val MAX_TOTAL_AMOUNT_PAISA = 100_000_000_000L   // ৳ 1,000,000,000.00
 
-    val MAX_SINGLE_AMOUNT: BigDecimal = paisaToBigDecimal(MAX_SINGLE_AMOUNT_PAISA)
-
     fun paisaToBigDecimal(paisa: Long): BigDecimal =
         BigDecimal.valueOf(paisa, MINOR_UNIT_SCALE)
 

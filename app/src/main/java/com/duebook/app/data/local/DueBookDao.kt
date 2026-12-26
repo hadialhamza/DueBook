@@ -155,9 +155,6 @@ interface DueBookDao {
     @Query("UPDATE profile SET lastSyncedMillis = :syncedAtMillis, hasPendingBackup = :pending WHERE id = 1")
     suspend fun updateBackupTimestamp(syncedAtMillis: Long, pending: Boolean)
 
-    @Query("UPDATE profile SET googleEmail = :email, googleName = :name, googlePhotoUrl = :photoUrl WHERE id = 1")
-    suspend fun updateGoogleAccount(email: String, name: String, photoUrl: String?)
-
     @Query("UPDATE profile SET googleEmail = '', googleName = '', googlePhotoUrl = NULL, lastSyncedMillis = 0, hasPendingBackup = 0 WHERE id = 1")
     suspend fun clearGoogleAccount()
 }

@@ -225,7 +225,7 @@ class DueBookRepositoryTest {
         assertTrue(updateResult.isFailure)
 
         // Deleting entryA via ledgerB must NOT delete entryA
-        repository.deleteEntry(ledgerB, entryA.id).getOrThrow()
+        assertEquals(false, repository.deleteEntry(ledgerB, entryA.id).getOrThrow())
 
         val stillInA = repository.observeEntries(ledgerA).first()
         assertEquals(1, stillInA.size)

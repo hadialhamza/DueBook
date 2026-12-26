@@ -18,11 +18,11 @@ A lightweight, offline-first personal due ledger Android app built with Kotlin, 
 
 ## Tech Stack
 
-- **Language & UI:** Kotlin 2.4, Jetpack Compose, **Compose Unstyled 2.11**, **Haze 2.2** (frosted-glass blur), **Phosphor Icons** (`Regular`/`Bold`/`Duotone`), Navigation Compose
+- **Language & UI:** Kotlin 2.5, Jetpack Compose, **Compose Unstyled 2.11** (`UnstyledDrawer`), **Haze 2.3** (frosted-glass blur), **Phosphor Icons** (`Regular`/`Bold`/`Duotone`), Navigation Compose
 - **Typography:** Official 4-weight `Plus Jakarta Sans` & `JetBrains Mono`
-- **Local Storage:** Room 2.7 (SQLite) + Coroutines / Flow
+- **Local Storage:** Room 2.8 (SQLite) + Coroutines / Flow
 - **Cloud Backup:** `play-services-auth` (`AuthorizationClient`) + Google Drive REST API v3 via built-in `HttpURLConnection`
-- **Build & Shrinking:** AGP 9.1, Gradle 9.3, KSP, R8 full minification & resource shrinking
+- **Build & Shrinking:** AGP 9.5, Gradle 9.9, KSP, R8 full minification & resource shrinking
 
 ## Local Release APK Build (Windows)
 

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,10 +42,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,14 +123,16 @@ fun LedgerDetailScreen(
     val currentLedger = (ledgerState as? UiState.Success)?.data
     val allEntries = (entriesState as? UiState.Success)?.data.orEmpty()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topBarHeight = 56.dp
     val bottomBarHeight = 64.dp
 
-    Scaffold(
-        containerColor = scheme.background
-    ) { _ ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (val state = ledgerState) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(scheme.background)
+    ) {
+        when (val state = ledgerState) {
                 is UiState.Loading -> {
                     Box(
                         Modifier
@@ -212,7 +214,7 @@ fun LedgerDetailScreen(
                                     start = DueBookDimens.ScreenPadding,
                                     end = DueBookDimens.ScreenPadding,
                                     top = statusBarTop + topBarHeight + 10.dp,
-                                    bottom = bottomBarHeight + 36.dp
+                                    bottom = bottomBarHeight + navBarBottom + 28.dp
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing)
                             ) {
@@ -559,7 +561,6 @@ fun LedgerDetailScreen(
                 }
             }
         }
-    }
 
     if (currentLedger != null && activeEntryType != null) {
         CalculatorAmountSheet(
@@ -769,7 +770,7 @@ private fun AccountBreakdownCard(
                                 .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                                 .combinedClickable(
                                     onClick = {
-                                        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber"))
+                                        val dialIntent = Intent(Intent.ACTION_DIAL, "tel:${Uri.encode(phoneNumber)}".toUri())
                                         try {
                                             context.startActivity(dialIntent)
                                         } catch (_: Exception) {

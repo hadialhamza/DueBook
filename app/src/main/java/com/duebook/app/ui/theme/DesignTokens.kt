@@ -41,16 +41,10 @@ object DueBookDimens {
 object DueBookMotion {
     const val PRESS_SCALE = 0.968f
     const val NAV_DURATION_MS = 280
-    const val SHEET_DURATION_MS = 260
 
     val PressSpring = spring<Float>(
         dampingRatio = Spring.DampingRatioMediumBouncy,
         stiffness = Spring.StiffnessMediumLow
-    )
-
-    val ToggleSpring = spring<Float>(
-        dampingRatio = 0.78f,
-        stiffness = Spring.StiffnessMedium
     )
 
     val NavSlideSpec = tween<IntOffset>(durationMillis = NAV_DURATION_MS)

@@ -15,9 +15,13 @@ import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import com.duebook.app.R
 import com.duebook.app.model.BalanceStatus
 import com.duebook.app.model.EntryType
@@ -57,7 +61,7 @@ object ShareImageGenerator {
 
     private const val SHARED_DIR_NAME = "shared"
     private const val FILE_PREFIX = "duebook_statement_"
-    private const val DEFAULT_MAX_AGE_MILLIS = 60_000L
+    private const val DEFAULT_MAX_AGE_MILLIS = 5 * 60_000L
 
     private const val IMAGE_WIDTH = 1080
     private const val OUTER_MARGIN = 52f
@@ -71,30 +75,12 @@ object ShareImageGenerator {
         sharedByName: String = ""
     ): Result<Uri> = withContext(Dispatchers.IO) {
         try {
-            val sharedDir = ensureSharedDir(context)
-            // Always replace previous temp image so at most one file exists in cache.
-            deleteAllInDir(sharedDir)
-
-            val bitmap = renderStatementBitmap(
+            val outputFile = generateStatementFile(
                 context = context,
                 ledger = ledger,
                 entries = entries,
-                sharedByName = sharedByName.trim(),
-                generatedAtMillis = System.currentTimeMillis()
+                sharedByName = sharedByName
             )
-
-            val outputFile = File(sharedDir, "$FILE_PREFIX${System.currentTimeMillis()}.png")
-            try {
-                FileOutputStream(outputFile).use { stream ->
-                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                        throw IllegalStateException("Could not encode statement image.")
-                    }
-                    stream.flush()
-                }
-            } finally {
-                bitmap.recycle()
-            }
-
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
@@ -104,6 +90,38 @@ object ShareImageGenerator {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    internal fun generateStatementFile(
+        context: Context,
+        ledger: Ledger,
+        entries: List<LedgerEntry>,
+        sharedByName: String = ""
+    ): File {
+        val sharedDir = ensureSharedDir(context)
+        // Always replace previous temp image so at most one file exists in cache.
+        deleteAllInDir(sharedDir)
+
+        val bitmap = renderStatementBitmap(
+            context = context,
+            ledger = ledger,
+            entries = entries,
+            sharedByName = sharedByName.trim(),
+            generatedAtMillis = System.currentTimeMillis()
+        )
+
+        val outputFile = File(sharedDir, "$FILE_PREFIX${System.currentTimeMillis()}.png")
+        try {
+            FileOutputStream(outputFile).use { stream ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                    throw IllegalStateException("Could not encode statement image.")
+                }
+                stream.flush()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        return outputFile
     }
 
     /**
@@ -116,7 +134,7 @@ object ShareImageGenerator {
         val cutoff = System.currentTimeMillis() - maxAgeMillis
         dir.listFiles()?.forEach { file ->
             if (file.isFile && file.name.startsWith(FILE_PREFIX) && file.lastModified() <= cutoff) {
-                runCatching { file.delete() }
+                deleteFileQuietly(file)
             }
         }
     }
@@ -132,8 +150,16 @@ object ShareImageGenerator {
     private fun deleteAllInDir(dir: File) {
         dir.listFiles()?.forEach { file ->
             if (file.isFile && file.name.startsWith(FILE_PREFIX)) {
-                runCatching { file.delete() }
+                deleteFileQuietly(file)
             }
+        }
+    }
+
+    private fun deleteFileQuietly(file: File) {
+        try {
+            file.delete()
+        } catch (_: Exception) {
+            // Best-effort cleanup of temporary cached statement images.
         }
     }
 
@@ -221,7 +247,7 @@ object ShareImageGenerator {
         totalCardHeight += footerHeight
 
         val imageHeight = (OUTER_MARGIN * 2f + totalCardHeight).toInt()
-        val bitmap = Bitmap.createBitmap(IMAGE_WIDTH, imageHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(IMAGE_WIDTH, imageHeight)
         val canvas = Canvas(bitmap)
 
         // Outer Ivory background
@@ -237,98 +263,97 @@ object ShareImageGenerator {
         canvas.drawRoundRect(cardRect, CARD_RADIUS, CARD_RADIUS, shadowPaint)
 
         // Clip inside rounded card for header gradient
-        canvas.save()
-        val clipPath = Path().apply {
-            addRoundRect(cardRect, CARD_RADIUS, CARD_RADIUS, Path.Direction.CW)
-        }
-        canvas.clipPath(clipPath)
+        canvas.withSave {
+            val clipPath = Path().apply {
+                addRoundRect(cardRect, CARD_RADIUS, CARD_RADIUS, Path.Direction.CW)
+            }
+            clipPath(clipPath)
 
-        // Header gradient band
-        val headerRect = RectF(cardLeft, cardRect.top, cardRight, cardRect.top + headerHeight)
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                headerRect.left,
-                headerRect.top,
-                headerRect.right,
-                headerRect.bottom,
-                BrandEmeraldLight.toArgb(),
-                BrandEmeraldDeep.toArgb(),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(headerRect, headerPaint)
+            // Header gradient band
+            val headerRect = RectF(cardLeft, cardRect.top, cardRight, cardRect.top + headerHeight)
+            val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    headerRect.left,
+                    headerRect.top,
+                    headerRect.right,
+                    headerRect.bottom,
+                    BrandEmeraldLight.toArgb(),
+                    BrandEmeraldDeep.toArgb(),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            drawRect(headerRect, headerPaint)
 
-        // Gold accent stripe below header
-        val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
+            // Gold accent stripe below header
+            val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cardLeft,
+                    0f,
+                    cardRight,
+                    0f,
+                    GoldWarm.toArgb(),
+                    GoldHighlight.toArgb(),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            drawRect(
                 cardLeft,
-                0f,
+                headerRect.bottom,
                 cardRight,
-                0f,
-                GoldWarm.toArgb(),
-                GoldHighlight.toArgb(),
-                Shader.TileMode.CLAMP
+                headerRect.bottom + headerAccentStripe,
+                stripePaint
             )
-        }
-        canvas.drawRect(
-            cardLeft,
-            headerRect.bottom,
-            cardRight,
-            headerRect.bottom + headerAccentStripe,
-            stripePaint
-        )
 
-        // App logo inside header
-        val logoSize = 86f
-        val logoLeft = contentLeft
-        val logoTop = cardRect.top + (headerHeight - logoSize) / 2f
-        val logoRect = RectF(logoLeft, logoTop, logoLeft + logoSize, logoTop + logoSize)
-        drawRoundedLogo(context, canvas, logoRect, 20f)
+            // App logo inside header
+            val logoSize = 86f
+            val logoLeft = contentLeft
+            val logoTop = cardRect.top + (headerHeight - logoSize) / 2f
+            val logoRect = RectF(logoLeft, logoTop, logoLeft + logoSize, logoTop + logoSize)
+            drawRoundedLogo(context, this, logoRect, 20f)
 
-        // Brand title & subtitle
-        val brandTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansBold
-            textSize = 40f
-            color = PureWhite.toArgb()
-        }
-        val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansMedium
-            textSize = 22f
-            color = android.graphics.Color.argb(204, 255, 255, 255)
-        }
-        val brandTextX = logoRect.right + 22f
-        canvas.drawText("DueBook", brandTextX, logoRect.top + 42f, brandTitlePaint)
-        canvas.drawText("Personal Due Ledger", brandTextX, logoRect.top + 74f, brandSubPaint)
+            // Brand title & subtitle
+            val brandTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansBold
+                textSize = 40f
+                color = PureWhite.toArgb()
+            }
+            val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansMedium
+                textSize = 22f
+                color = android.graphics.Color.argb(204, 255, 255, 255)
+            }
+            val brandTextX = logoRect.right + 22f
+            drawText("DueBook", brandTextX, logoRect.top + 42f, brandTitlePaint)
+            drawText("Personal Due Ledger", brandTextX, logoRect.top + 74f, brandSubPaint)
 
-        // Statement badge pill on right of header
-        val badgeText = "STATEMENT"
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansBold
-            textSize = 19f
-            letterSpacing = 0.08f
-            color = GoldHighlight.toArgb()
+            // Statement badge pill on right of header
+            val badgeText = "STATEMENT"
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansBold
+                textSize = 19f
+                letterSpacing = 0.08f
+                color = GoldHighlight.toArgb()
+            }
+            val badgeTextWidth = badgePaint.measureText(badgeText)
+            val badgePadX = 20f
+            val badgeHeight = 42f
+            val badgeRight = cardRight - CARD_PADDING
+            val badgeLeft = badgeRight - badgeTextWidth - badgePadX * 2f
+            val badgeTop = cardRect.top + (headerHeight - badgeHeight) / 2f
+            val badgeRect = RectF(badgeLeft, badgeTop, badgeRight, badgeTop + badgeHeight)
+            val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(44, 243, 210, 122)
+            }
+            val badgeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.6f
+                color = android.graphics.Color.argb(120, 243, 210, 122)
+            }
+            drawRoundRect(badgeRect, badgeHeight / 2f, badgeHeight / 2f, badgeBgPaint)
+            drawRoundRect(badgeRect, badgeHeight / 2f, badgeHeight / 2f, badgeStrokePaint)
+            val badgeBaseline = badgeRect.centerY() - (badgePaint.descent() + badgePaint.ascent()) / 2f
+            drawText(badgeText, badgeRect.left + badgePadX, badgeBaseline, badgePaint)
         }
-        val badgeTextWidth = badgePaint.measureText(badgeText)
-        val badgePadX = 20f
-        val badgeHeight = 42f
-        val badgeRight = cardRight - CARD_PADDING
-        val badgeLeft = badgeRight - badgeTextWidth - badgePadX * 2f
-        val badgeTop = cardRect.top + (headerHeight - badgeHeight) / 2f
-        val badgeRect = RectF(badgeLeft, badgeTop, badgeRight, badgeTop + badgeHeight)
-        val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(44, 243, 210, 122)
-        }
-        val badgeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1.6f
-            color = android.graphics.Color.argb(120, 243, 210, 122)
-        }
-        canvas.drawRoundRect(badgeRect, badgeHeight / 2f, badgeHeight / 2f, badgeBgPaint)
-        canvas.drawRoundRect(badgeRect, badgeHeight / 2f, badgeHeight / 2f, badgeStrokePaint)
-        val badgeBaseline = badgeRect.centerY() - (badgePaint.descent() + badgePaint.ascent()) / 2f
-        canvas.drawText(badgeText, badgeRect.left + badgePadX, badgeBaseline, badgePaint)
-
-        canvas.restore()
 
         // Outer subtle border on card
         val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -341,10 +366,9 @@ object ShareImageGenerator {
         var y = cardRect.top + headerHeight + headerAccentStripe + 42f
 
         // Account Name
-        canvas.save()
-        canvas.translate(contentLeft, y)
-        nameLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(contentLeft, y) {
+            nameLayout.draw(this)
+        }
         y += nameLayout.height + 16f
 
         // Category Pill
@@ -367,18 +391,16 @@ object ShareImageGenerator {
         // Optional Phone / Address
         if (phoneLayout != null) {
             y += 18f
-            canvas.save()
-            canvas.translate(contentLeft, y)
-            phoneLayout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(contentLeft, y) {
+                phoneLayout.draw(this)
+            }
             y += phoneLayout.height
         }
         if (addressLayout != null) {
             y += 10f
-            canvas.save()
-            canvas.translate(contentLeft, y)
-            addressLayout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(contentLeft, y) {
+                addressLayout.draw(this)
+            }
             y += addressLayout.height
         }
 
@@ -473,16 +495,6 @@ object ShareImageGenerator {
             textSize = 20f
             color = PineInkSecondary.toArgb()
         }
-        val generatedLine = "Generated • ${Formatters.formatDateTime(generatedAtMillis)}"
-        if (sharedByName.isNotBlank()) {
-            canvas.drawText(generatedLine, contentLeft, footerCenterY - 6f, footerMetaPaint)
-            canvas.drawText("Shared by $sharedByName", contentLeft, footerCenterY + 26f, footerMetaPaint)
-        } else {
-            val baseline = footerCenterY - (footerMetaPaint.descent() + footerMetaPaint.ascent()) / 2f
-            canvas.drawText(generatedLine, contentLeft, baseline, footerMetaPaint)
-        }
-
-        // Right footer brand mark
         val footerBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = sansBold
             textSize = 22f
@@ -491,6 +503,29 @@ object ShareImageGenerator {
         val brandMark = "DueBook"
         val brandMarkWidth = footerBrandPaint.measureText(brandMark)
         val brandBaseline = footerCenterY - (footerBrandPaint.descent() + footerBrandPaint.ascent()) / 2f
+        val maxFooterLeftWidth = (cardRight - CARD_PADDING - brandMarkWidth - 40f - contentLeft).coerceAtLeast(100f)
+
+        val generatedLine = TextUtils.ellipsize(
+            "Generated • ${Formatters.formatDateTime(generatedAtMillis)}",
+            TextPaint(footerMetaPaint),
+            maxFooterLeftWidth,
+            TextUtils.TruncateAt.END
+        ).toString()
+        if (sharedByName.isNotBlank()) {
+            val sharedLine = TextUtils.ellipsize(
+                "Shared by $sharedByName",
+                TextPaint(footerMetaPaint),
+                maxFooterLeftWidth,
+                TextUtils.TruncateAt.END
+            ).toString()
+            canvas.drawText(generatedLine, contentLeft, footerCenterY - 6f, footerMetaPaint)
+            canvas.drawText(sharedLine, contentLeft, footerCenterY + 26f, footerMetaPaint)
+        } else {
+            val baseline = footerCenterY - (footerMetaPaint.descent() + footerMetaPaint.ascent()) / 2f
+            canvas.drawText(generatedLine, contentLeft, baseline, footerMetaPaint)
+        }
+
+        // Right footer brand mark
         canvas.drawText(brandMark, cardRight - CARD_PADDING - brandMarkWidth, brandBaseline, footerBrandPaint)
 
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GoldWarm.toArgb() }
@@ -506,18 +541,21 @@ object ShareImageGenerator {
 
     private fun drawRoundedLogo(context: Context, canvas: Canvas, rect: RectF, radius: Float) {
         val rawLogo = BitmapFactory.decodeResource(context.resources, R.drawable.img_duebook_logo)
-        canvas.save()
-        val path = Path().apply {
-            addRoundRect(rect, radius, radius, Path.Direction.CW)
+        canvas.withSave {
+            val path = Path().apply {
+                addRoundRect(rect, radius, radius, Path.Direction.CW)
+            }
+            clipPath(path)
+            if (rawLogo != null) {
+                try {
+                    drawBitmap(rawLogo, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                } finally {
+                    rawLogo.recycle()
+                }
+            } else {
+                drawColor(BrandEmerald.toArgb())
+            }
         }
-        canvas.clipPath(path)
-        if (rawLogo != null) {
-            canvas.drawBitmap(rawLogo, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            rawLogo.recycle()
-        } else {
-            canvas.drawColor(BrandEmerald.toArgb())
-        }
-        canvas.restore()
 
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -574,10 +612,9 @@ object ShareImageGenerator {
         )
         canvas.drawText(value, x, rect.top + 104f, valuePaint)
 
-        canvas.save()
-        canvas.translate(x, rect.top + 124f)
-        metaLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(x, rect.top + 124f) {
+            metaLayout.draw(this)
+        }
     }
 
     private fun drawRemainingDueBlock(
@@ -670,11 +707,16 @@ object ShareImageGenerator {
             letterSpacing = 0.09f
             color = OnPaidLightContainer.toArgb()
         }
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansBold
-            textSize = if (isAdvance) 28f else 32f
+        val titleText = if (isAdvance && advanceAmountText != null) "Advance $advanceAmountText" else "All Dues Cleared"
+        val maxStatusTextWidth = rect.width() - 295f
+        val titlePaint = fitTextPaint(
+            text = titleText,
+            baseSize = if (isAdvance) 28f else 32f,
+            minSize = 18f,
+            maxWidth = maxStatusTextWidth,
+            typeface = sansBold,
             color = OnPaidLightContainer.toArgb()
-        }
+        )
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = sansMedium
             textSize = 21f
@@ -683,7 +725,7 @@ object ShareImageGenerator {
 
         canvas.drawText("ACCOUNT STATUS", leftX, rect.top + 58f, labelPaint)
         canvas.drawText(
-            if (isAdvance && advanceAmountText != null) "Advance $advanceAmountText" else "All Dues Cleared",
+            titleText,
             leftX,
             rect.top + 108f,
             titlePaint
@@ -702,89 +744,87 @@ object ShareImageGenerator {
         val stampH = 122f
         val stampRect = RectF(-stampW / 2f, -stampH / 2f, stampW / 2f, stampH / 2f)
 
-        canvas.save()
-        canvas.translate(stampCx, stampCy)
-        canvas.rotate(-10f)
+        canvas.withTranslation(stampCx, stampCy) {
+            rotate(-10f)
 
-        // Translucent stamp backdrop
-        canvas.drawRoundRect(
-            stampRect,
-            18f,
-            18f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.argb(175, 255, 255, 255)
+            // Translucent stamp backdrop
+            drawRoundRect(
+                stampRect,
+                18f,
+                18f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(175, 255, 255, 255)
+                }
+            )
+            // Outer & inner seal rings
+            drawRoundRect(
+                stampRect,
+                18f,
+                18f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4.5f
+                    color = PaidGreen.toArgb()
+                }
+            )
+            val innerRect = RectF(
+                stampRect.left + 8f,
+                stampRect.top + 8f,
+                stampRect.right - 8f,
+                stampRect.bottom - 8f
+            )
+            drawRoundRect(
+                innerRect,
+                12f,
+                12f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.8f
+                    color = android.graphics.Color.argb(170, 21, 128, 61)
+                }
+            )
+
+            // Crisp drawn checkmark beside PAID
+            val checkPath = Path().apply {
+                moveTo(-68f, -10f)
+                lineTo(-55f, 4f)
+                lineTo(-34f, -21f)
             }
-        )
-        // Outer & inner seal rings
-        canvas.drawRoundRect(
-            stampRect,
-            18f,
-            18f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 4.5f
+            drawPath(
+                checkPath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5.5f
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    color = PaidGreen.toArgb()
+                }
+            )
+
+            val paidWordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansBold
+                textSize = 38f
+                letterSpacing = 0.14f
                 color = PaidGreen.toArgb()
             }
-        )
-        val innerRect = RectF(
-            stampRect.left + 8f,
-            stampRect.top + 8f,
-            stampRect.right - 8f,
-            stampRect.bottom - 8f
-        )
-        canvas.drawRoundRect(
-            innerRect,
-            12f,
-            12f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 1.8f
-                color = android.graphics.Color.argb(170, 21, 128, 61)
+            drawText("PAID", -20f, 5f, paidWordPaint)
+
+            // Signature line flourish + date inside stamp
+            val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = 1.6f
+                color = android.graphics.Color.argb(145, 21, 128, 61)
             }
-        )
+            drawLine(-72f, 20f, 72f, 20f, linePaint)
 
-        // Crisp drawn checkmark beside PAID
-        val checkPath = Path().apply {
-            moveTo(-68f, -10f)
-            lineTo(-55f, 4f)
-            lineTo(-34f, -21f)
-        }
-        canvas.drawPath(
-            checkPath,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 5.5f
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
-                color = PaidGreen.toArgb()
+            val stampDatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansSemiBold
+                textSize = 15f
+                letterSpacing = 0.04f
+                color = OnPaidLightContainer.toArgb()
             }
-        )
-
-        val paidWordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansBold
-            textSize = 38f
-            letterSpacing = 0.14f
-            color = PaidGreen.toArgb()
+            val dateW = stampDatePaint.measureText(stampDateText)
+            drawText(stampDateText, -dateW / 2f, 40f, stampDatePaint)
         }
-        canvas.drawText("PAID", -20f, 5f, paidWordPaint)
-
-        // Signature line flourish + date inside stamp
-        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeWidth = 1.6f
-            color = android.graphics.Color.argb(145, 21, 128, 61)
-        }
-        canvas.drawLine(-72f, 20f, 72f, 20f, linePaint)
-
-        val stampDatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sansSemiBold
-            textSize = 15f
-            letterSpacing = 0.04f
-            color = OnPaidLightContainer.toArgb()
-        }
-        val dateW = stampDatePaint.measureText(stampDateText)
-        canvas.drawText(stampDateText, -dateW / 2f, 40f, stampDatePaint)
-
-        canvas.restore()
     }
 
     private fun fitTextPaint(

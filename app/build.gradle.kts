@@ -19,7 +19,7 @@ fun signingProp(envKey: String, propKey: String): String? =
 
 android {
   namespace = "com.duebook.app"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
 
   defaultConfig {
     applicationId = "com.duebook.app"
@@ -95,9 +95,8 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.composeunstyled.button)
   implementation(libs.composeunstyled.dialog)
+  implementation(libs.composeunstyled.drawer)
   implementation(libs.composeunstyled.dropdown.menu)
-  implementation(libs.composeunstyled.modal.bottom.sheet)
-  implementation(libs.composeunstyled.text.field)
   implementation(libs.haze)
   implementation(libs.haze.blur)
   implementation(libs.androidx.compose.ui)

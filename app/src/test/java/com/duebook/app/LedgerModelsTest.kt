@@ -130,6 +130,9 @@ class LedgerModelsTest {
         assertEquals(Formatters.formatFullDate(now), Formatters.formatFullDate(roundTripped))
         assertEquals("", Formatters.formatTime(0L))
         assertTrue(Formatters.formatTime(now).contains("M"))
+        assertEquals("Unknown date", Formatters.formatDateTime(0L))
+        assertEquals("Unknown date", Formatters.formatDateTime(-1L))
+        assertTrue(Formatters.formatDateTime(now).contains("•"))
     }
 
     @Test
