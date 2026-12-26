@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DueBook — Offline-First Personal Due Ledger</title>
+  <meta name="description" content="Track daily dues and payments with exact paisa math, a built-in calculator, branded statement cards, and private Google Drive auto-backup." />
+  <meta name="theme-color" content="#081211" />
+  <meta property="og:title" content="DueBook — Offline-First Personal Due Ledger" />
+  <meta property="og:description" content="A calm, zero-backend Android due ledger with exact paisa math, inline calculator, branded PNG statements, and private Google Drive backup." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://hadialhamza.github.io/DueBook/" />
+  <meta property="og:image" content="https://hadialhamza.github.io/DueBook/assets/logo.png" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #081211;
+      --surface: #0f1d1b;
+      --surface-elevated: #142623;
+      --surface-glass: rgba(12, 24, 22, 0.72);
+      --border: #203733;
+      --border-soft: rgba(91, 200, 180, 0.16);
+      --ink: #ecf4f1;
+      --ink-muted: #98b0aa;
+      --ink-dim: #6f8983;
+      --emerald: #5bc8b4;
+      --emerald-deep: #0e5a4c;
+      --emerald-mid: #12705f;
+      --emerald-dark: #06352e;
+      --gold: #e3b54f;
+      --gold-hi: #f3d27a;
+      --due: #fb7185;
+      --paid: #4ade80;
+      --radius-sm: 12px;
+      --radius-md: 18px;
+      --radius-lg: 26px;
+      --max-w: 1120px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(900px 540px at 14% -8%, rgba(18, 112, 95, 0.28), transparent 65%),
+        radial-gradient(760px 480px at 90% 10%, rgba(227, 181, 79, 0.10), transparent 62%),
+        radial-gradient(840px 520px at 50% 62%, rgba(14, 90, 76, 0.16), transparent 68%),
+        var(--bg);
+      line-height: 1.55;
+    }
+
+    /* Subtle architectural dot grid behind hero */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background-image: radial-gradient(rgba(157, 181, 175, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.18) 48%, transparent 82%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.18) 48%, transparent 82%);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .container {
+      width: min(100% - 40px, var(--max-w));
+      margin-inline: auto;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ========== Navbar ========== */
+    .nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 14px 0;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: linear-gradient(to bottom, rgba(8, 18, 17, 0.88), rgba(8, 18, 17, 0.62));
+      border-bottom: 1px solid rgba(36, 61, 57, 0.65);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(227, 181, 79, 0.28);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-link {
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      transition: color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+
+    .nav-link:hover {
+      color: var(--ink);
+      background: rgba(91, 200, 180, 0.08);
+    }
+
+    .nav-github {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s var(--ease);
+    }
+
+    .nav-github:hover {
+      border-color: var(--emerald);
+      background: #18302c;
+      transform: translateY(-1px);
+    }
+
+    /* ========== Buttons ========== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 48px;
+      padding: 0 22px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease), border-color 0.22s var(--ease), background 0.22s var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      color: #04241f;
+      background: linear-gradient(135deg, #6fd8c5 0%, #48baa5 100%);
+      box-shadow: 0 12px 32px rgba(91, 200, 180, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 38px rgba(91, 200, 180, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .btn-secondary {
+      color: var(--ink);
+      background: rgba(15, 29, 27, 0.85);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      border-color: rgba(227, 181, 79, 0.48);
+      background: var(--surface-elevated);
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* ========== Hero ========== */
+    .hero {
+      padding: clamp(56px, 8vw, 96px) 0 clamp(60px, 7vw, 88px);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: clamp(36px, 5vw, 72px);
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(18, 61, 54, 0.55);
+      border: 1px solid rgba(91, 200, 180, 0.24);
+      color: var(--emerald);
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 22px;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 4px rgba(227, 181, 79, 0.18);
+    }
+
+    h1 {
+      font-size: clamp(2.55rem, 5.2vw, 4.1rem);
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+
+    .text-gradient {
+      background: linear-gradient(125deg, #ecf4f1 15%, #5bc8b4 58%, #f3d27a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-lead {
+      font-size: clamp(1.02rem, 1.5vw, 1.14rem);
+      color: var(--ink-muted);
+      max-width: 520px;
+      line-height: 1.65;
+      margin-bottom: 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      color: var(--ink-dim);
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .hero-meta svg {
+      width: 15px;
+      height: 15px;
+      color: var(--emerald);
+      opacity: 0.9;
+    }
+
+    /* Hero Phone Stage */
+    .hero-stage {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px 0;
+    }
+
+    .stage-glow {
+      position: absolute;
+      width: 340px;
+      height: 460px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 42% 35%, rgba(91, 200, 180, 0.28), transparent 62%),
+        radial-gradient(circle at 70% 72%, rgba(227, 181, 79, 0.16), transparent 60%);
+      filter: blur(42px);
+      pointer-events: none;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: min(100%, 286px);
+      padding: 10px;
+      border-radius: 38px;
+      background: linear-gradient(155deg, #2b4440 0%, #101e1c 42%, #0a1413 100%);
+      box-shadow:
+        0 34px 80px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+        0 1px 0 rgba(255, 255, 255, 0.14) inset;
+      transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
+    }
+
+    .phone-frame.hero-phone {
+      transform: perspective(1100px) rotateY(-6deg) rotateX(2deg);
+    }
+
+    .phone-frame.hero-phone:hover {
+      transform: perspective(1100px) rotateY(-1deg) rotateX(0deg) translateY(-6px);
+      box-shadow:
+        0 44px 96px rgba(0, 0, 0, 0.72),
+        0 0 42px rgba(91, 200, 180, 0.14),
+        0 0 0 1px rgba(91, 200, 180, 0.24) inset;
+    }
+
+    .phone-screen {
+      border-radius: 29px;
+      overflow: hidden;
+      background: #060f0e;
+      aspect-ratio: 9 / 20;
+      cursor: zoom-in;
+    }
+
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* Floating glass callouts */
+    .float-chip {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(14, 29, 27, 0.86);
+      border: 1px solid rgba(91, 200, 180, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .float-chip-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .float-chip-icon.emerald {
+      background: rgba(91, 200, 180, 0.14);
+      color: var(--emerald);
+    }
+
+    .float-chip-icon.gold {
+      background: rgba(227, 181, 79, 0.14);
+      color: var(--gold-hi);
+    }
+
+    .float-chip strong {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .float-chip span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      line-height: 1.25;
+    }
+
+    .chip-top {
+      top: 16%;
+      left: -6%;
+      animation: floatY 5.5s ease-in-out infinite;
+    }
+
+    .chip-bottom {
+      bottom: 14%;
+      right: -4%;
+      animation: floatY 6.2s ease-in-out infinite reverse;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    /* ========== Section Base ========== */
+    .section {
+      padding: clamp(56px, 7vw, 92px) 0;
+    }
+
+    .section-head {
+      max-width: 600px;
+      margin-bottom: clamp(32px, 4.5vw, 48px);
+    }
+
+    .section-head.center {
+      text-align: center;
+      margin-inline: auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 12px;
+    }
+
+    h2 {
+      font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.14;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .section-sub {
+      color: var(--ink-muted);
+      font-size: 1rem;
+      line-height: 1.62;
+    }
+
+    /* ========== Visual Showcase ========== */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 32px);
+      align-items: start;
+    }
+
+    .shot-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .shot-card .phone-frame {
+      width: min(100%, 268px);
+    }
+
+    .shot-card:hover .phone-frame {
+      transform: translateY(-8px);
+      box-shadow:
+        0 38px 80px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(91, 200, 180, 0.25) inset;
+    }
+
+    .shot-caption h3 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .shot-caption p {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      max-width: 260px;
+    }
+
+    /* Editorial Statement Spotlight */
+    .statement-panel {
+      margin-top: clamp(36px, 5vw, 56px);
+      display: grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: clamp(28px, 4vw, 52px);
+      align-items: center;
+      padding: clamp(24px, 4vw, 44px);
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(600px 320px at 85% 20%, rgba(227, 181, 79, 0.11), transparent 65%),
+        radial-gradient(500px 300px at 10% 90%, rgba(18, 112, 95, 0.22), transparent 68%),
+        var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .statement-media {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
+      max-width: 390px;
+      margin-inline: auto;
+      cursor: zoom-in;
+      transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+    }
+
+    .statement-media:hover {
+      transform: scale(1.02) translateY(-3px);
+      box-shadow: 0 34px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .statement-bullets {
+      list-style: none;
+      margin-top: 22px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .statement-bullets li {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 0.93rem;
+      color: var(--ink-muted);
+    }
+
+    .statement-bullets svg {
+      width: 18px;
+      height: 18px;
+      color: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    /* ========== Feature Bento ========== */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-card {
+      padding: 26px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, rgba(18, 36, 33, 0.72) 0%, rgba(12, 24, 22, 0.88) 100%);
+      border: 1px solid var(--border);
+      transition: border-color 0.25s var(--ease), transform 0.25s var(--ease), background 0.25s var(--ease);
+    }
+
+    .feature-card:hover {
+      border-color: rgba(91, 200, 180, 0.38);
+      transform: translateY(-3px);
+      background: linear-gradient(180deg, rgba(22, 44, 40, 0.86) 0%, rgba(14, 28, 25, 0.94) 100%);
+    }
+
+    .feature-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: rgba(91, 200, 180, 0.11);
+      border: 1px solid rgba(91, 200, 180, 0.20);
+      color: var(--emerald);
+      margin-bottom: 18px;
+    }
+
+    .feature-icon.gold {
+      background: rgba(227, 181, 79, 0.11);
+      border-color: rgba(227, 181, 79, 0.24);
+      color: var(--gold-hi);
+    }
+
+    .feature-icon svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      margin-bottom: 7px;
+    }
+
+    .feature-card p {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      line-height: 1.58;
+    }
+
+    /* ========== Bottom CTA ========== */
+    .cta-box {
+      padding: clamp(36px, 5vw, 60px) clamp(24px, 4vw, 48px);
+      border-radius: var(--radius-lg);
+      text-align: center;
+      background:
+        radial-gradient(640px 280px at 50% 0%, rgba(18, 112, 95, 0.45), transparent 72%),
+        radial-gradient(380px 200px at 50% 100%, rgba(227, 181, 79, 0.12), transparent 70%),
+        var(--surface);
+      border: 1px solid rgba(91, 200, 180, 0.24);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+    }
+
+    .cta-logo {
+      width: 60px;
+      height: 60px;
+      border-radius: 17px;
+      margin: 0 auto 20px;
+      border: 1px solid rgba(227, 181, 79, 0.34);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .cta-box p {
+      color: var(--ink-muted);
+      max-width: 490px;
+      margin: 0 auto 28px;
+      font-size: 0.98rem;
+    }
+
+    .cta-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* ========== Footer ========== */
+    footer {
+      margin-top: 32px;
+      padding: 28px 0 42px;
+      border-top: 1px solid rgba(36, 61, 57, 0.6);
+      color: var(--ink-dim);
+      font-size: 0.85rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a {
+      color: var(--ink-muted);
+      transition: color 0.2s var(--ease);
+    }
+
+    .footer-links a:hover {
+      color: var(--emerald);
+    }
+
+    /* ========== Lightbox Modal ========== */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(3, 10, 9, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s var(--ease);
+    }
+
+    .lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .lightbox img {
+      max-height: 86vh;
+      max-width: min(92vw, 520px);
+      border-radius: 22px;
+      border: 1px solid rgba(91, 200, 180, 0.25);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8);
+      transform: scale(0.95);
+      transition: transform 0.28s var(--ease);
+    }
+
+    .lightbox.open img {
+      transform: scale(1);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 20px;
+      right: 22px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--ink);
+      font-size: 1.35rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+    }
+
+    .lightbox-close:hover {
+      border-color: var(--emerald);
+      transform: scale(1.06);
+    }
+
+    /* ========== Scroll Reveal ========== */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.65s var(--ease), transform 0.65s var(--ease);
+    }
+
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ========== Responsive ========== */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+
+      .hero-lead {
+        margin-inline: auto;
+      }
+
+      .hero-actions,
+      .hero-meta {
+        justify-content: center;
+      }
+
+      .phone-frame.hero-phone {
+        transform: none;
+      }
+
+      .chip-top { left: 2%; }
+      .chip-bottom { right: 2%; }
+
+      .showcase-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .showcase-grid .shot-card:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .statement-panel {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+
+      .statement-bullets li {
+        justify-content: center;
+      }
+
+      .features-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      .nav-link {
+        display: none;
+      }
+
+      .showcase-grid,
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .float-chip {
+        display: none;
+      }
+
+      .btn {
+        width: 100%;
+      }
+
+      .footer-inner {
+        flex-direction: column;
+        text-align: center;
+      }
+
+      .footer-links {
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .float-chip { animation: none; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <!-- Minimal Sticky Navbar -->
+  <header class="nav-wrap">
+    <div class="container nav">
+      <a href="#top" class="brand" aria-label="DueBook home">
+        <img src="assets/logo.png" alt="DueBook logo" />
+        <span>DueBook</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#preview" class="nav-link">Preview</a>
+        <a href="#features" class="nav-link">Features</a>
+        <a href="privacy.html" class="nav-link">Privacy</a>
+        <a href="https://github.com/hadialhamza/DueBook" target="_blank" rel="noopener noreferrer" class="nav-github">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span class="mono">v2.0</span>
+            <span>· Android · Zero-Backend</span>
+          </div>
+
+          <h1>Track every due with <span class="text-gradient">calm precision.</span></h1>
+          <p class="hero-lead">
+            DueBook is a fast, offline-first personal due ledger built with Kotlin &amp; Jetpack Compose — combining exact paisa math, a built-in calculator, branded statement sharing, and private Google Drive auto-backup.
+          </p>
+
+          <div class="hero-actions">
+            <a href="https://github.com/hadialhamza/DueBook/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/>
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span>Download APK</span>
+            </a>
+            <a href="https://github.com/hadialhamza/DueBook" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="16 18 22 12 16 6"/>
+                <polyline points="8 6 2 12 8 18"/>
+              </svg>
+              <span>View Source</span>
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              Android 7.0+ (API 24)
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              No servers · No ads
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              Private Drive AppData
+            </span>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="stage-glow" aria-hidden="true"></div>
+
+          <div class="float-chip chip-top" aria-hidden="true">
+            <div class="float-chip-icon emerald">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="2" width="16" height="20" rx="2"/>
+                <line x1="8" y1="6" x2="16" y2="6"/>
+                <line x1="8" y1="11" x2="10" y2="11"/>
+                <line x1="14" y1="11" x2="16" y2="11"/>
+                <line x1="8" y1="15" x2="10" y2="15"/>
+                <line x1="14" y1="15" x2="16" y2="15"/>
+              </svg>
+            </div>
+            <div>
+              <strong class="mono">৳ Exact Paisa</strong>
+              <span>Zero rounding drift</span>
+            </div>
+          </div>
+
+          <div class="phone-frame hero-phone">
+            <div class="phone-screen" data-lightbox="assets/screenshot-home.jpg" data-alt="DueBook Home Dashboard">
+              <img src="assets/screenshot-home.jpg" alt="DueBook Home Dashboard showing total outstanding due and ledger accounts" />
+            </div>
+          </div>
+
+          <div class="float-chip chip-bottom" aria-hidden="true">
+            <div class="float-chip-icon gold">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+                <path d="m9 15 2 2 4-4"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Auto-Backup</strong>
+              <span>Your hidden Drive folder</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual App Preview -->
+    <section id="preview" class="section">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="eyebrow">App Preview</span>
+          <h2>Crafted for clarity, day or night.</h2>
+          <p class="section-sub">Minimal frosted-glass surfaces, instant local reads, and unmistakable semantic colors for every due and payment. Tap any screen to enlarge.</p>
+        </div>
+
+        <div class="showcase-grid reveal">
+          <article class="shot-card">
+            <div class="phone-frame">
+              <div class="phone-screen" data-lightbox="assets/screenshot-home.jpg" data-alt="DueBook Home Dashboard">
+                <img src="assets/screenshot-home.jpg" alt="DueBook Home Dashboard screenshot" loading="lazy" />
+              </div>
+            </div>
+            <div class="shot-caption">
+              <h3>Overview &amp; Filters</h3>
+              <p>Live SQL-aggregated totals with instant All, Due, and Paid filters plus inline search.</p>
+            </div>
+          </article>
+
+          <article class="shot-card">
+            <div class="phone-frame">
+              <div class="phone-screen" data-lightbox="assets/screenshot-detail.jpg" data-alt="DueBook Ledger Detail and Calculator">
+                <img src="assets/screenshot-detail.jpg" alt="DueBook Ledger Detail screen showing running balance and calculator expression" loading="lazy" />
+              </div>
+            </div>
+            <div class="shot-caption">
+              <h3>Running Ledger &amp; Expressions</h3>
+              <p>Log expressions like <span class="mono">102+45+63+48</span> with exact running balances on every row.</p>
+            </div>
+          </article>
+
+          <article class="shot-card">
+            <div class="phone-frame">
+              <div class="phone-screen" data-lightbox="assets/screenshot-sync.jpg" data-alt="DueBook Profile, Theme, and Google Drive Auto-Backup">
+                <img src="assets/screenshot-sync.jpg" alt="DueBook Profile and Google Drive Auto-Backup settings screenshot" loading="lazy" />
+              </div>
+            </div>
+            <div class="shot-caption">
+              <h3>Personalize &amp; Cloud Sync</h3>
+              <p>Switch themes, customize sorting, and back up privately to your own Google Drive app folder.</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- Branded Statement Spotlight -->
+        <div class="statement-panel reveal">
+          <div class="statement-media" data-lightbox="assets/statement-card.jpg" data-alt="DueBook Branded Statement Card">
+            <img src="assets/statement-card.jpg" alt="DueBook branded PNG statement card with PAID stamp" loading="lazy" />
+          </div>
+          <div>
+            <span class="eyebrow">Instant Statement Sharing</span>
+            <h2>Share proof that looks sharp.</h2>
+            <p class="section-sub">Generate a crisp, branded PNG statement card in one tap — complete with account totals, timestamps, remaining balance, or a rotated <strong style="color: var(--paid);">PAID</strong> stamp when cleared.</p>
+            <ul class="statement-bullets">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Shared straight via Android Sharesheet (WhatsApp, Messenger, SMS)
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Generated locally on-device from temporary cache with auto-cleanup
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                No permanent gallery clutter or external image hosting
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Built Right</span>
+          <h2>Everything you need. Nothing in the way.</h2>
+        </div>
+
+        <div class="features-grid reveal">
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>Offline-First Speed</h3>
+            <p>All accounts and entries live locally in Room SQLite for instant reads, writes, and zero dependency on internet access.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon gold">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><path d="M12 17h.01"/></svg>
+            </div>
+            <h3>Exact Paisa Math</h3>
+            <p>Monetary values are stored as integer minor units (<span class="mono">Long</span> paisa) with overflow protection — never floating-point guesswork.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
+            </div>
+            <h3>Built-in Calculator</h3>
+            <p>Type full expressions with parentheses, decimals, and operators using <span class="mono">BigDecimal</span> evaluation and one-tap “Paid All”.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon gold">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </div>
+            <h3>Private Drive Backup</h3>
+            <p>Optional Google Sign-In backs up straight to your hidden <span class="mono">appDataFolder</span>. No third-party servers, no database fees.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Safe Restore</h3>
+            <p>Restoring a backup replaces local records inside a single atomic Room transaction — and always asks for confirmation first.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </div>
+            <h3>Light, Dark &amp; System</h3>
+            <p>Warm ivory light mode and obsidian pine dark mode — every semantic color tuned for high WCAG AA legibility.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final Compact CTA -->
+    <section class="section" style="padding-top: 24px;">
+      <div class="container reveal">
+        <div class="cta-box">
+          <img src="assets/logo.png" alt="DueBook icon" class="cta-logo" loading="lazy" />
+          <h2>Simple, private, yours.</h2>
+          <p>Download the signed release APK from GitHub Releases or inspect the complete Kotlin source code anytime.</p>
+          <div class="cta-actions">
+            <a href="https://github.com/hadialhamza/DueBook/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/>
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span>Get Latest Release</span>
+            </a>
+            <a href="privacy.html" class="btn btn-secondary">Read Privacy Policy</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 DueBook · Built for calm personal finance tracking.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://github.com/hadialhamza/DueBook/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/hadialhamza/DueBook" target="_blank" rel="noopener noreferrer">Source Code</a>
+        <a href="mailto:hamzaglory@gmail.com">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close preview">&times;</button>
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    // Scroll reveal animation
+    const reveals = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      reveals.forEach((el) => io.observe(el));
+    } else {
+      reveals.forEach((el) => el.classList.add('in'));
+    }
+
+    // Lightbox for screenshots
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxClose = document.getElementById('lightboxClose');
+
+    document.querySelectorAll('[data-lightbox]').forEach((el) => {
+      el.addEventListener('click', () => {
+        lightboxImg.src = el.getAttribute('data-lightbox');
+        lightboxImg.alt = el.getAttribute('data-alt') || 'DueBook screenshot';
+        lightbox.classList.add('open');
+      });
+    });
+
+    function closeLightbox() {
+      lightbox.classList.remove('open');
+    }
+
+    lightboxClose.addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>
