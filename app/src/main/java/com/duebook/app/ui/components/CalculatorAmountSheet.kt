@@ -1,9 +1,10 @@
 package com.duebook.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,25 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -50,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -61,6 +51,7 @@ import com.duebook.app.model.BDT_SYMBOL
 import com.duebook.app.model.EntryType
 import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerEntry
+import com.duebook.app.ui.theme.DueBookDimens
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.ui.theme.LocalFinanceColors
 import com.duebook.app.util.ExpressionEvaluator
@@ -78,7 +69,7 @@ fun CalculatorAmountSheet(
     onSave: (type: EntryType, amountPaisa: Long, expression: String?, note: String?, dateMillis: Long) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scheme = MaterialTheme.colorScheme
     val finance = LocalFinanceColors.current
 
     var entryType by remember { mutableStateOf(editingEntry?.type ?: initialType) }
@@ -104,6 +95,7 @@ fun CalculatorAmountSheet(
     val isAmountValid = eval.isPositiveValid
     val accentColor = if (entryType == EntryType.DUE) finance.dueText else finance.paidText
     val accentContainer = if (entryType == EntryType.DUE) finance.dueContainer else finance.paidContainer
+    val onAccentContainer = if (entryType == EntryType.DUE) finance.onDueContainer else finance.onPaidContainer
 
     val effectiveRemainingDuePaisa = remember(ledger, editingEntry) {
         ledger.effectiveRemainingDueForEntry(editingEntry)
@@ -137,38 +129,35 @@ fun CalculatorAmountSheet(
     }
 
     if (showDeleteConfirm && onDelete != null) {
-        AlertDialog(
+        DueBookDialog(
+            visible = true,
             onDismissRequest = { if (!isSaving) showDeleteConfirm = false },
-            title = { Text("Delete this entry?") },
-            text = { Text("This entry will be removed and the account balance will be recalculated automatically.") },
+            title = "Delete this entry?",
+            text = "This entry will be removed and the account balance will be recalculated automatically.",
+            dismissButton = {
+                DueBookButton(
+                    onClick = { showDeleteConfirm = false },
+                    variant = DueBookButtonVariant.Ghost,
+                    enabled = !isSaving
+                ) { Text("Cancel") }
+            },
             confirmButton = {
-                Button(
+                DueBookButton(
                     onClick = {
                         showDeleteConfirm = false
                         onDelete()
                     },
-                    enabled = !isSaving,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteConfirm = false },
+                    variant = DueBookButtonVariant.Destructive,
                     enabled = !isSaving
-                ) {
-                    Text("Cancel")
-                }
+                ) { Text("Delete") }
             }
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    DueBookBottomSheet(
+        visible = true,
+        onDismiss = onDismiss,
+        dismissEnabled = !isSaving
     ) {
         Column(
             modifier = Modifier
@@ -176,8 +165,8 @@ fun CalculatorAmountSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 14.dp)
+                .padding(horizontal = DueBookDimens.ScreenPadding)
+                .padding(top = 4.dp, bottom = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -187,35 +176,39 @@ fun CalculatorAmountSheet(
                 Text(
                     text = if (editingEntry != null) "Edit Entry" else if (entryType == EntryType.DUE) "Add Due Expense" else "Add Payment",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = scheme.onSurface
                 )
                 if (editingEntry != null && onDelete != null) {
-                    Surface(
-                        onClick = { showDeleteConfirm = true },
-                        enabled = !isSaving,
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                    // Explicit errorContainer + onErrorContainer eliminates dark red-on-red!
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
-                            .heightIn(min = 34.dp)
+                            .height(DueBookDimens.ChipHeight)
+                            .pressBounceClickable(enabled = !isSaving, scaleDown = 0.94f) {
+                                showDeleteConfirm = true
+                            }
+                            .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                            .background(scheme.errorContainer)
+                            .border(
+                                1.dp,
+                                scheme.onErrorContainer.copy(alpha = 0.18f),
+                                RoundedCornerShape(DueBookDimens.RadiusSmall)
+                            )
+                            .padding(horizontal = 10.dp)
                             .testTag("delete_entry_button")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.DeleteOutline,
-                                contentDescription = "Delete entry",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Delete",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        Icon(
+                            imageVector = AppIcons.Delete,
+                            contentDescription = "Delete entry",
+                            tint = scheme.onErrorContainer,
+                            modifier = Modifier.size(DueBookDimens.IconSmall)
+                        )
+                        Text(
+                            text = "Delete",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.onErrorContainer
+                        )
                     }
                 }
             }
@@ -226,15 +219,15 @@ fun CalculatorAmountSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clip(RoundedCornerShape(DueBookDimens.RadiusControl))
+                    .background(scheme.surfaceVariant)
                     .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TypeSegmentButton(
                     label = "Due (+)",
                     selected = entryType == EntryType.DUE,
-                    icon = AppIcons.AddCircleOutline,
+                    icon = AppIcons.AddCircle,
                     activeColor = finance.dueText,
                     modifier = Modifier
                         .weight(1f)
@@ -244,7 +237,7 @@ fun CalculatorAmountSheet(
                 TypeSegmentButton(
                     label = "Payment (−)",
                     selected = entryType == EntryType.PAYMENT,
-                    icon = AppIcons.CheckCircleOutline,
+                    icon = AppIcons.CheckCircle,
                     activeColor = finance.paidText,
                     modifier = Modifier
                         .weight(1f)
@@ -255,59 +248,60 @@ fun CalculatorAmountSheet(
 
             // Paid All quick action when recording/editing a payment
             AnimatedVisibility(visible = entryType == EntryType.PAYMENT && effectiveRemainingDuePaisa > 0L) {
-                Surface(
-                    onClick = {
-                        amountInput = Money.formatPlain(effectiveRemainingDuePaisa)
-                        if (noteInput.isBlank()) {
-                            noteInput = "Paid full balance"
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    color = finance.paidContainer,
-                    border = BorderStroke(1.dp, finance.paidText.copy(alpha = 0.35f)),
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
-                        .heightIn(min = 36.dp)
-                        .testTag("paid_all_button")
+                        .height(40.dp)
+                        .pressBounceClickable(scaleDown = 0.97f) {
+                            amountInput = Money.formatPlain(effectiveRemainingDuePaisa)
+                            if (noteInput.isBlank()) {
+                                noteInput = "Paid full balance"
+                            }
+                        }
+                        .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                        .background(finance.paidContainer)
+                        .border(
+                            1.dp,
+                            finance.onPaidContainer.copy(alpha = 0.22f),
+                            RoundedCornerShape(DueBookDimens.RadiusSmall)
+                        )
+                        .padding(horizontal = 12.dp)
+                        .testTag("paid_all_button"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.DoneAll,
-                                contentDescription = "Paid all remaining balance",
-                                tint = finance.paidText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Paid All",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = finance.paidText,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Icon(
+                            imageVector = AppIcons.DoneAll,
+                            contentDescription = "Paid all remaining balance",
+                            tint = finance.onPaidContainer,
+                            modifier = Modifier.size(DueBookDimens.IconSmall)
+                        )
                         Text(
-                            text = Money.formatAmount(effectiveRemainingDuePaisa),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = finance.paidText
+                            text = "Paid All",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = finance.onPaidContainer,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+                    Text(
+                        text = Money.formatAmount(effectiveRemainingDuePaisa),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = finance.onPaidContainer
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = amountInput,
                 onValueChange = { next ->
                     if (next.length <= DueBookRepository.MAX_EXPRESSION_LENGTH &&
@@ -316,48 +310,40 @@ fun CalculatorAmountSheet(
                         amountInput = next
                     }
                 },
-                label = { Text("Amount or calculation ($BDT_SYMBOL)") },
-                placeholder = { Text("e.g. 120 + 45 + 30") },
+                label = "Amount or calculation ($BDT_SYMBOL)",
+                placeholder = "e.g. 120 + 45 + 30",
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
-                singleLine = true,
                 isError = amountInput.isNotBlank() && eval.error != null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                trailingIcon = {
-                    Surface(
-                        onClick = { showKeypad = !showKeypad },
-                        shape = RoundedCornerShape(10.dp),
-                        color = accentContainer,
+                trailingContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .padding(end = 6.dp)
-                            .heightIn(min = 36.dp)
+                            .height(34.dp)
+                            .pressBounceClickable(scaleDown = 0.93f) { showKeypad = !showKeypad }
+                            .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                            .background(accentContainer)
+                            .padding(horizontal = 8.dp)
                             .testTag("toggle_calculator_keypad")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Calculate,
-                                contentDescription = "Toggle calculator keypad",
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Icon(
-                                imageVector = if (showKeypad) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = AppIcons.Calculator,
+                            contentDescription = "Toggle calculator keypad",
+                            tint = onAccentContainer,
+                            modifier = Modifier.size(DueBookDimens.IconMedium)
+                        )
+                        Icon(
+                            imageVector = if (showKeypad) AppIcons.CaretUp else AppIcons.CaretDown,
+                            contentDescription = null,
+                            tint = onAccentContainer,
+                            modifier = Modifier.size(DueBookDimens.IconSmall)
+                        )
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("calculator_amount_input")
+                inputModifier = Modifier.testTag("calculator_amount_input")
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -370,7 +356,7 @@ fun CalculatorAmountSheet(
                     Text(
                         text = eval.error,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = scheme.error
                     )
                 } else if (eval.isIncomplete && amountInput.isNotBlank()) {
                     Text(
@@ -380,12 +366,14 @@ fun CalculatorAmountSheet(
                             "Finish or clear the operator"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = scheme.onSurfaceVariant
                     )
                 } else if (evaluatedPaisa != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = accentContainer
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                            .background(accentContainer)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = if (eval.hasOperators) {
@@ -397,44 +385,40 @@ fun CalculatorAmountSheet(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            color = onAccentContainer
                         )
                     }
                 } else {
                     Text(
                         text = "Tip: type 120 + 45 to calculate inline",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = scheme.onSurfaceVariant
                     )
                 }
 
-                Surface(
-                    onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    color = MaterialTheme.colorScheme.surface,
+                Row(
                     modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .testTag("entry_date_button")
+                        .height(DueBookDimens.ChipHeight)
+                        .pressBounceClickable(scaleDown = 0.94f) { showDatePicker = true }
+                        .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                        .background(scheme.surface)
+                        .border(1.dp, scheme.outline, RoundedCornerShape(DueBookDimens.RadiusSmall))
+                        .padding(horizontal = 10.dp)
+                        .testTag("entry_date_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.CalendarToday,
-                            contentDescription = "Choose entry date",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = Formatters.formatDateLabel(selectedDateMillis),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    Icon(
+                        imageVector = AppIcons.Calendar,
+                        contentDescription = "Choose entry date",
+                        tint = scheme.primary,
+                        modifier = Modifier.size(DueBookDimens.IconSmall)
+                    )
+                    Text(
+                        text = Formatters.formatDateLabel(selectedDateMillis),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurface
+                    )
                 }
             }
 
@@ -443,16 +427,17 @@ fun CalculatorAmountSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                        .clip(RoundedCornerShape(DueBookDimens.RadiusCard))
+                        .background(scheme.surfaceVariant.copy(alpha = 0.72f))
+                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(DueBookDimens.RadiusCard))
                         .padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     val rows = listOf(
-                        listOf("7", "8", "9", "÷"),
-                        listOf("4", "5", "6", "×"),
-                        listOf("1", "2", "3", "-"),
-                        listOf(".", "0", "⌫", "+")
+                        listOf("7", "8", "9", "+"),
+                        listOf("4", "5", "6", "-"),
+                        listOf("1", "2", "3", "×"),
+                        listOf(".", "0", "⌫", "÷")
                     )
                     rows.forEach { row ->
                         Row(
@@ -462,37 +447,41 @@ fun CalculatorAmountSheet(
                             row.forEach { key ->
                                 val isOp = key in listOf("÷", "×", "-", "+")
                                 val isBack = key == "⌫"
-                                Surface(
-                                    onClick = {
-                                        amountInput = when {
-                                            isBack -> amountInput.dropLast(1)
-                                            amountInput.length >= DueBookRepository.MAX_EXPRESSION_LENGTH -> amountInput
-                                            else -> amountInput + key
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isOp) accentContainer else MaterialTheme.colorScheme.surface,
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (isBack) {
-                                            Icon(
-                                                imageVector = AppIcons.Backspace,
-                                                contentDescription = "Backspace",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        } else {
-                                            Text(
-                                                text = key,
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = if (isOp) 18.sp else 16.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isOp) accentColor else MaterialTheme.colorScheme.onSurface
-                                            )
+                                        .height(42.dp)
+                                        .pressBounceClickable(scaleDown = 0.93f) {
+                                            amountInput = when {
+                                                isBack -> amountInput.dropLast(1)
+                                                amountInput.length >= DueBookRepository.MAX_EXPRESSION_LENGTH -> amountInput
+                                                else -> amountInput + key
+                                            }
                                         }
+                                        .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                                        .background(if (isOp) accentContainer else scheme.surface)
+                                        .border(
+                                            1.dp,
+                                            if (isOp) onAccentContainer.copy(alpha = 0.14f) else scheme.outlineVariant,
+                                            RoundedCornerShape(DueBookDimens.RadiusSmall)
+                                        )
+                                ) {
+                                    if (isBack) {
+                                        Icon(
+                                            imageVector = AppIcons.Backspace,
+                                            contentDescription = "Backspace",
+                                            tint = scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(DueBookDimens.IconMedium)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = key,
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = if (isOp) 18.sp else 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isOp) onAccentContainer else scheme.onSurface
+                                        )
                                     }
                                 }
                             }
@@ -502,42 +491,45 @@ fun CalculatorAmountSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Surface(
-                            onClick = { amountInput = "" },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
+                                .pressBounceClickable(scaleDown = 0.95f) { amountInput = "" }
+                                .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                                .background(scheme.surface)
+                                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(DueBookDimens.RadiusSmall))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "Clear",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = scheme.onSurfaceVariant
+                            )
                         }
-                        Surface(
-                            onClick = {
-                                evaluatedPaisa?.let {
-                                    amountInput = Money.formatPlain(it)
-                                }
-                            },
-                            enabled = evaluatedPaisa != null && eval.hasOperators,
-                            shape = RoundedCornerShape(10.dp),
-                            color = accentColor.copy(alpha = if (eval.hasOperators && evaluatedPaisa != null) 0.16f else 0.06f),
+                        val applyEnabled = evaluatedPaisa != null && eval.hasOperators
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "= Apply Total",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = accentColor
+                                .pressBounceClickable(enabled = applyEnabled, scaleDown = 0.95f) {
+                                    evaluatedPaisa?.let { amountInput = Money.formatPlain(it) }
+                                }
+                                .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                                .background(if (applyEnabled) accentContainer else scheme.surface.copy(alpha = 0.55f))
+                                .border(
+                                    1.dp,
+                                    if (applyEnabled) onAccentContainer.copy(alpha = 0.25f) else scheme.outlineVariant,
+                                    RoundedCornerShape(DueBookDimens.RadiusSmall)
                                 )
-                            }
+                        ) {
+                            Text(
+                                text = "= Apply Total",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (applyEnabled) onAccentContainer else scheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
                         }
                     }
                 }
@@ -545,60 +537,44 @@ fun CalculatorAmountSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = noteInput,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_NOTE_LENGTH) noteInput = it },
-                label = { Text("Note / Items (optional)") },
-                placeholder = { Text(if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop") },
-                singleLine = true,
+                label = "Note / Items (optional)",
+                placeholder = if (entryType == EntryType.DUE) "e.g. Rice 5kg, Milk, Oil" else "e.g. Cash paid at shop",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("entry_note_input")
+                inputModifier = Modifier.testTag("entry_note_input")
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Button(
+            DueBookButton(
                 onClick = {
-                    val valuePaisa = evaluatedPaisa ?: return@Button
+                    val valuePaisa = evaluatedPaisa ?: return@DueBookButton
                     val savedExpression = if (eval.hasOperators) amountInput.trim() else null
                     onSave(entryType, valuePaisa, savedExpression, noteInput.trim().ifEmpty { null }, selectedDateMillis)
                 },
-                enabled = isAmountValid && !isSaving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (entryType == EntryType.DUE) finance.dueActionBg else finance.paidActionBg,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp),
+                variant = if (entryType == EntryType.DUE) DueBookButtonVariant.Due else DueBookButtonVariant.Paid,
+                enabled = isAmountValid,
+                isLoading = isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
                     .testTag("save_entry_button")
             ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp)
-                    )
-                } else {
-                    val actionLabel = when {
-                        editingEntry != null && evaluatedPaisa != null ->
-                            "Update ${Money.formatAmount(evaluatedPaisa)}"
-                        evaluatedPaisa != null && entryType == EntryType.DUE ->
-                            "Save Due · ${Money.formatAmount(evaluatedPaisa)}"
-                        evaluatedPaisa != null && entryType == EntryType.PAYMENT ->
-                            "Save Payment · ${Money.formatAmount(evaluatedPaisa)}"
-                        else -> "Save Entry"
-                    }
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                val actionLabel = when {
+                    editingEntry != null && evaluatedPaisa != null ->
+                        "Update ${Money.formatAmount(evaluatedPaisa)}"
+                    evaluatedPaisa != null && entryType == EntryType.DUE ->
+                        "Save Due · ${Money.formatAmount(evaluatedPaisa)}"
+                    evaluatedPaisa != null && entryType == EntryType.PAYMENT ->
+                        "Save Payment · ${Money.formatAmount(evaluatedPaisa)}"
+                    else -> "Save Entry"
                 }
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -608,39 +584,46 @@ fun CalculatorAmountSheet(
 private fun TypeSegmentButton(
     label: String,
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     activeColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(9.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        tonalElevation = if (selected) 1.dp else 0.dp,
-        shadowElevation = if (selected) 1.dp else 0.dp,
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        label = "seg_bg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "seg_fg"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .height(38.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .clickable(onClick = onClick)
+            .pressBounceClickable(scaleDown = 0.96f, onClick = onClick)
+            .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+            .background(bg)
+            .then(
+                if (selected) Modifier.border(
+                    BorderStroke(1.dp, activeColor.copy(alpha = 0.30f)),
+                    RoundedCornerShape(DueBookDimens.RadiusSmall)
+                ) else Modifier
+            )
     ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(DueBookDimens.IconSmall)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = contentColor
+        )
     }
 }

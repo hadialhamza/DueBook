@@ -1,10 +1,16 @@
 package com.duebook.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +18,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,22 +34,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -72,10 +70,18 @@ import com.duebook.app.model.LedgerSummary
 import com.duebook.app.model.SortOrder
 import com.duebook.app.model.UiState
 import com.duebook.app.ui.components.AppIcons
+import com.duebook.app.ui.components.DueBookCard
+import com.duebook.app.ui.components.DueBookFilterPill
+import com.duebook.app.ui.components.DueBookIconButton
 import com.duebook.app.ui.components.DueBookSnackbarHost
+import com.duebook.app.ui.components.DueBookTextField
+import com.duebook.app.ui.components.DueBookWatermarkEmptyState
 import com.duebook.app.ui.components.LedgerEditorSheet
 import com.duebook.app.ui.components.ProfileAvatar
+import com.duebook.app.ui.components.dueBookGlass
 import com.duebook.app.ui.components.icon
+import com.duebook.app.ui.components.pressBounceClickable
+import com.duebook.app.ui.theme.DueBookDimens
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.ui.theme.LocalFinanceColors
 import com.duebook.app.ui.theme.MoneyCardStyle
@@ -83,6 +89,8 @@ import com.duebook.app.ui.theme.MoneyHeroStyle
 import com.duebook.app.ui.viewmodel.HomeViewModel
 import com.duebook.app.util.Formatters
 import com.duebook.app.util.Money
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.abs
 
 @Composable
@@ -105,6 +113,7 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showCreateSheet by remember { mutableStateOf(false) }
+    val hazeState = rememberHazeState()
 
     LaunchedEffect(message) {
         val current = message ?: return@LaunchedEffect
@@ -119,27 +128,42 @@ fun HomeScreen(
     }
     val backupDotColor = when (backupDotStatus) {
         BackupDotStatus.CONNECTED -> finance.paidText
-        BackupDotStatus.PENDING -> Color(0xFFF59E0B)
+        BackupDotStatus.PENDING -> finance.warning
         BackupDotStatus.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     }
+
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerHeight = 62.dp
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateSheet = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(14.dp),
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(46.dp)
+                    .navigationBarsPadding()
+                    .size(DueBookDimens.FabSize)
+                    .shadow(10.dp, RoundedCornerShape(DueBookDimens.RadiusCard))
+                    .pressBounceClickable(scaleDown = 0.92f) { showCreateSheet = true }
+                    .clip(RoundedCornerShape(DueBookDimens.RadiusCard))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(finance.heroStart, finance.heroEnd)
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        finance.heroAccent.copy(alpha = 0.42f),
+                        RoundedCornerShape(DueBookDimens.RadiusCard)
+                    )
                     .testTag("new_account_fab")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    imageVector = AppIcons.Add,
                     contentDescription = stringResource(R.string.new_account),
-                    modifier = Modifier.size(22.dp)
+                    tint = finance.onHero,
+                    modifier = Modifier.size(DueBookDimens.IconLarge)
                 )
             }
         }
@@ -147,32 +171,265 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(bottom = innerPadding.calculateBottomPadding()),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(
+            when (val state = ledgersState) {
+                is UiState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = statusBarTop + headerHeight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                is UiState.Error -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = statusBarTop + headerHeight, start = 24.dp, end = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Couldn't load your ledgers",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = state.message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                is UiState.Success -> {
+                    val allLedgers = state.data
+                    val filteredAndSorted = remember(allLedgers, searchQuery, selectedFilter, profile.sortOrder) {
+                        val q = searchQuery.trim().lowercase()
+                        val filtered = allLedgers.filter { ledger ->
+                            val matchesQuery = q.isEmpty() ||
+                                ledger.name.lowercase().contains(q) ||
+                                ledger.category.label.lowercase().contains(q) ||
+                                (ledger.address?.lowercase()?.contains(q) == true) ||
+                                (ledger.note?.lowercase()?.contains(q) == true)
+                            val matchesFilter = when (selectedFilter) {
+                                LedgerFilter.ALL -> true
+                                LedgerFilter.HAS_DUE -> ledger.balanceStatus == BalanceStatus.DUE
+                                LedgerFilter.SETTLED -> ledger.balanceStatus != BalanceStatus.DUE
+                            }
+                            matchesQuery && matchesFilter
+                        }
+                        when (profile.sortOrder) {
+                            SortOrder.HIGHEST_DUE -> filtered.sortedWith(
+                                compareByDescending<Ledger> { it.currentBalancePaisa }.thenByDescending { it.updatedAtMillis }
+                            )
+                            SortOrder.RECENT -> filtered.sortedByDescending { it.updatedAtMillis }
+                            SortOrder.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .widthIn(max = DueBookDimens.ContentMaxWidth)
+                            .fillMaxSize()
+                            .hazeSource(hazeState),
+                        contentPadding = PaddingValues(
+                            start = DueBookDimens.ScreenPadding,
+                            end = DueBookDimens.ScreenPadding,
+                            top = statusBarTop + headerHeight + 10.dp,
+                            bottom = 96.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing)
+                    ) {
+                        item(key = "hero_summary") {
+                            TotalDueHeroCard(ledgers = allLedgers)
+                        }
+
+                        if (allLedgers.isNotEmpty()) {
+                            item(key = "filter_and_search") {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            LedgerFilter.entries.forEach { filter ->
+                                                val count = when (filter) {
+                                                    LedgerFilter.ALL -> allLedgers.size
+                                                    LedgerFilter.HAS_DUE -> allLedgers.count { it.balanceStatus == BalanceStatus.DUE }
+                                                    LedgerFilter.SETTLED -> allLedgers.count { it.balanceStatus != BalanceStatus.DUE }
+                                                }
+                                                val filterIcon = when (filter) {
+                                                    LedgerFilter.ALL -> AppIcons.ViewList
+                                                    LedgerFilter.HAS_DUE -> AppIcons.Clock
+                                                    LedgerFilter.SETTLED -> AppIcons.CheckCircle
+                                                }
+                                                DueBookFilterPill(
+                                                    label = "${filter.label} ($count)",
+                                                    selected = selectedFilter == filter,
+                                                    leadingIcon = filterIcon,
+                                                    onClick = { viewModel.onFilterSelected(filter) },
+                                                    modifier = Modifier.testTag("filter_${filter.name.lowercase()}")
+                                                )
+                                            }
+                                        }
+
+                                        DueBookIconButton(
+                                            onClick = viewModel::toggleSearchExpanded,
+                                            size = DueBookDimens.ChipHeight,
+                                            containerColor = if (isSearchExpanded) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSearchExpanded) {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.outline
+                                                }
+                                            ),
+                                            modifier = Modifier.testTag("search_toggle_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isSearchExpanded) AppIcons.Close else AppIcons.Search,
+                                                contentDescription = if (isSearchExpanded) "Close search" else "Search accounts",
+                                                tint = if (isSearchExpanded) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(DueBookDimens.IconMedium)
+                                            )
+                                        }
+                                    }
+
+                                    AnimatedVisibility(visible = isSearchExpanded) {
+                                        DueBookTextField(
+                                            value = searchQuery,
+                                            onValueChange = viewModel::onSearchQueryChanged,
+                                            placeholder = stringResource(R.string.search_hint),
+                                            leadingIcon = AppIcons.Search,
+                                            trailingContent = if (searchQuery.isNotEmpty()) {
+                                                {
+                                                    DueBookIconButton(
+                                                        onClick = { viewModel.onSearchQueryChanged("") },
+                                                        size = 28.dp
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = AppIcons.Close,
+                                                            contentDescription = "Clear search",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(DueBookDimens.IconSmall)
+                                                        )
+                                                    }
+                                                }
+                                            } else null,
+                                            inputModifier = Modifier.testTag("search_accounts_input")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (allLedgers.isEmpty()) {
+                            item(key = "empty_all") {
+                                DueBookWatermarkEmptyState(
+                                    icon = AppIcons.EmptyLedger,
+                                    title = stringResource(R.string.empty_ledgers_title),
+                                    body = stringResource(R.string.empty_ledgers_body),
+                                    modifier = Modifier.padding(top = 24.dp)
+                                )
+                            }
+                        } else if (filteredAndSorted.isEmpty()) {
+                            item(key = "empty_filtered") {
+                                DueBookCard(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                    DueBookWatermarkEmptyState(
+                                        icon = AppIcons.EmptySearch,
+                                        title = "No matching accounts",
+                                        body = "Try a different name or switch the filter above."
+                                    )
+                                }
+                            }
+                        } else {
+                            item(key = "list_label") {
+                                Text(
+                                    text = "Accounts (${filteredAndSorted.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                                )
+                            }
+                            items(
+                                items = filteredAndSorted,
+                                key = { it.id }
+                            ) { ledger ->
+                                LedgerCard(
+                                    ledger = ledger,
+                                    onClick = { onOpenLedger(ledger.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Frosted Glass Header Bar (Haze)
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxSize()
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .dueBookGlass(hazeState = hazeState, showBottomBorder = true)
+                    .padding(top = statusBarTop),
+                contentAlignment = Alignment.Center
             ) {
-                // Header bar with logo icon + app name + short description + profile avatar
                 Row(
                     modifier = Modifier
+                        .widthIn(max = DueBookDimens.ContentMaxWidth)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .height(headerHeight)
+                        .padding(horizontal = DueBookDimens.ScreenPadding),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Image(
                             painter = painterResource(R.drawable.img_duebook_logo),
                             contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(36.dp)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                                .border(
+                                    1.dp,
+                                    finance.heroAccent.copy(alpha = 0.35f),
+                                    RoundedCornerShape(DueBookDimens.RadiusSmall)
+                                )
                         )
 
                         Column(
@@ -182,8 +439,8 @@ fun HomeScreen(
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -203,13 +460,12 @@ fun HomeScreen(
                         modifier = Modifier.size(42.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Surface(
-                            onClick = onOpenProfile,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        Box(
                             modifier = Modifier
                                 .size(40.dp)
+                                .pressBounceClickable(scaleDown = 0.92f, onClick = onOpenProfile)
+                                .clip(CircleShape)
+                                .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
                                 .testTag("profile_button")
                         ) {
                             ProfileAvatar(
@@ -223,273 +479,14 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(11.dp)
+                                .size(12.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.background)
-                                .padding(1.5.dp)
+                                .padding(2.dp)
                                 .clip(CircleShape)
                                 .background(backupDotColor)
                                 .testTag("backup_status_dot")
                         )
-                    }
-                }
-
-                when (val state = ledgersState) {
-                    is UiState.Loading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-
-                    is UiState.Error -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "Couldn't load your ledgers",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = state.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-
-                    is UiState.Success -> {
-                        val allLedgers = state.data
-                        val filteredAndSorted = remember(allLedgers, searchQuery, selectedFilter, profile.sortOrder) {
-                            val q = searchQuery.trim().lowercase()
-                            val filtered = allLedgers.filter { ledger ->
-                                val matchesQuery = q.isEmpty() ||
-                                    ledger.name.lowercase().contains(q) ||
-                                    ledger.category.label.lowercase().contains(q) ||
-                                    (ledger.address?.lowercase()?.contains(q) == true) ||
-                                    (ledger.note?.lowercase()?.contains(q) == true)
-                                val matchesFilter = when (selectedFilter) {
-                                    LedgerFilter.ALL -> true
-                                    LedgerFilter.HAS_DUE -> ledger.balanceStatus == BalanceStatus.DUE
-                                    LedgerFilter.SETTLED -> ledger.balanceStatus != BalanceStatus.DUE
-                                }
-                                matchesQuery && matchesFilter
-                            }
-                            when (profile.sortOrder) {
-                                SortOrder.HIGHEST_DUE -> filtered.sortedWith(
-                                    compareByDescending<Ledger> { it.currentBalancePaisa }.thenByDescending { it.updatedAtMillis }
-                                )
-                                SortOrder.RECENT -> filtered.sortedByDescending { it.updatedAtMillis }
-                                SortOrder.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
-                            }
-                        }
-
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                bottom = 80.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            item(key = "hero_summary") {
-                                TotalDueHeroCard(ledgers = allLedgers)
-                            }
-
-                            if (allLedgers.isNotEmpty()) {
-                                item(key = "filter_and_search") {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                LedgerFilter.entries.forEach { filter ->
-                                                    val count = when (filter) {
-                                                        LedgerFilter.ALL -> allLedgers.size
-                                                        LedgerFilter.HAS_DUE -> allLedgers.count { it.balanceStatus == BalanceStatus.DUE }
-                                                        LedgerFilter.SETTLED -> allLedgers.count { it.balanceStatus != BalanceStatus.DUE }
-                                                    }
-                                                    val filterIcon = when (filter) {
-                                                        LedgerFilter.ALL -> AppIcons.ViewList
-                                                        LedgerFilter.HAS_DUE -> AppIcons.Schedule
-                                                        LedgerFilter.SETTLED -> AppIcons.CheckCircleOutline
-                                                    }
-                                                    FilterChip(
-                                                        selected = selectedFilter == filter,
-                                                        onClick = { viewModel.onFilterSelected(filter) },
-                                                        leadingIcon = {
-                                                            Icon(
-                                                                imageVector = filterIcon,
-                                                                contentDescription = null,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                        },
-                                                        label = { Text("${filter.label} ($count)") },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                                        ),
-                                                        modifier = Modifier
-                                                            .height(36.dp)
-                                                            .testTag("filter_${filter.name.lowercase()}")
-                                                    )
-                                                }
-                                            }
-
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (isSearchExpanded) {
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.surface
-                                                },
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (isSearchExpanded) {
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                                    } else {
-                                                        MaterialTheme.colorScheme.outline
-                                                    }
-                                                )
-                                            ) {
-                                                IconButton(
-                                                    onClick = viewModel::toggleSearchExpanded,
-                                                    modifier = Modifier
-                                                        .size(36.dp)
-                                                        .testTag("search_toggle_button")
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                                        contentDescription = if (isSearchExpanded) "Close search" else "Search accounts",
-                                                        tint = if (isSearchExpanded) {
-                                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        },
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        AnimatedVisibility(visible = isSearchExpanded) {
-                                            OutlinedTextField(
-                                                value = searchQuery,
-                                                onValueChange = viewModel::onSearchQueryChanged,
-                                                placeholder = { Text(stringResource(R.string.search_hint)) },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Search,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                },
-                                                trailingIcon = {
-                                                    if (searchQuery.isNotEmpty()) {
-                                                        IconButton(
-                                                            onClick = { viewModel.onSearchQueryChanged("") }
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Close,
-                                                                contentDescription = "Clear search"
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                singleLine = true,
-                                                shape = RoundedCornerShape(14.dp),
-                                                colors = OutlinedTextFieldDefaults.colors(
-                                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                                                ),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("search_accounts_input")
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (allLedgers.isEmpty()) {
-                                item(key = "empty_all") {
-                                    EmptyLedgersState()
-                                }
-                            } else if (filteredAndSorted.isEmpty()) {
-                                item(key = "empty_filtered") {
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 8.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(24.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = "No matching accounts",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Try a different name or switch the filter chip.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                item(key = "list_label") {
-                                    Text(
-                                        text = "Accounts (${filteredAndSorted.size})",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                                items(
-                                    items = filteredAndSorted,
-                                    key = { it.id }
-                                ) { ledger ->
-                                    LedgerCard(
-                                        ledger = ledger,
-                                        onClick = { onOpenLedger(ledger.id) }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -522,19 +519,21 @@ fun HomeScreen(
 private fun TotalDueHeroCard(ledgers: List<Ledger>) {
     val finance = LocalFinanceColors.current
     val summary = remember(ledgers) { LedgerSummary.from(ledgers) }
+    val heroShape = RoundedCornerShape(DueBookDimens.RadiusCard)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(heroShape)
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(finance.heroStart, finance.heroEnd)
                 )
             )
-            .padding(14.dp)
+            .border(1.dp, finance.heroAccent.copy(alpha = 0.28f), heroShape)
+            .padding(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -543,32 +542,48 @@ private fun TotalDueHeroCard(ledgers: List<Ledger>) {
                 Text(
                     text = stringResource(R.string.total_outstanding_due),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = finance.onHero.copy(alpha = 0.90f)
                 )
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = Color.White.copy(alpha = 0.18f)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+                        .background(finance.heroAccent.copy(alpha = 0.16f))
+                        .border(
+                            1.dp,
+                            finance.heroAccent.copy(alpha = 0.45f),
+                            RoundedCornerShape(DueBookDimens.RadiusSmall)
+                        )
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = "${summary.activeAccountsCount} active",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        fontWeight = FontWeight.SemiBold,
+                        color = finance.heroAccent
                     )
                 }
             }
 
-            Text(
-                text = Money.formatAmount(summary.totalDuePaisa),
-                style = MoneyHeroStyle,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            AnimatedContent(
+                targetState = Money.formatAmount(summary.totalDuePaisa),
+                transitionSpec = {
+                    (fadeIn() + slideInVertically { it / 3 }) togetherWith
+                        (fadeOut() + slideOutVertically { -it / 3 })
+                },
+                label = "hero_total_anim"
+            ) { formattedTotal ->
+                Text(
+                    text = formattedTotal,
+                    style = MoneyHeroStyle,
+                    color = finance.onHero,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing)
             ) {
                 HeroMiniStat(
                     label = "Total Billed",
@@ -591,31 +606,34 @@ private fun HeroMiniStat(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = Color.White.copy(alpha = 0.14f)
+    val finance = LocalFinanceColors.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
+            .background(Color.Black.copy(alpha = 0.22f))
+            .border(
+                1.dp,
+                finance.onHero.copy(alpha = 0.12f),
+                RoundedCornerShape(DueBookDimens.RadiusSmall)
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.82f)
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = finance.onHero.copy(alpha = 0.88f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = finance.onHero,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -633,6 +651,11 @@ private fun LedgerCard(
         BalanceStatus.ADVANCE -> finance.paidText
         BalanceStatus.SETTLED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val statusBadgeFg = when (status) {
+        BalanceStatus.DUE -> finance.onDueContainer
+        BalanceStatus.ADVANCE -> finance.onPaidContainer
+        BalanceStatus.SETTLED -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val statusText = when (status) {
         BalanceStatus.DUE -> "Due"
         BalanceStatus.ADVANCE -> "Advance"
@@ -644,41 +667,37 @@ private fun LedgerCard(
         BalanceStatus.SETTLED -> MaterialTheme.colorScheme.surfaceVariant
     }
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    DueBookCard(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
             .testTag("ledger_card_${ledger.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(DueBookDimens.RadiusSmall))
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = ledger.category.icon(),
                     contentDescription = ledger.category.label,
-                    tint = amountColor,
-                    modifier = Modifier.size(19.dp)
+                    tint = statusBadgeFg,
+                    modifier = Modifier.size(DueBookDimens.IconMedium)
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = ledger.name,
@@ -706,67 +725,33 @@ private fun LedgerCard(
                 )
             }
 
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = Money.formatAmount(abs(balancePaisa)),
                     style = MoneyCardStyle,
                     color = amountColor,
                     maxLines = 1
                 )
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = amountColor
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(iconBg)
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusBadgeFg
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(2.dp))
             Icon(
-                imageVector = AppIcons.ArrowForwardIos,
+                imageVector = AppIcons.CaretRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(14.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyLedgersState() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 320.dp)
-            .padding(vertical = 24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(R.drawable.img_duebook_logo),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(260.dp)
-                .alpha(0.12f)
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.empty_ledgers_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = stringResource(R.string.empty_ledgers_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(DueBookDimens.IconSmall)
             )
         }
     }

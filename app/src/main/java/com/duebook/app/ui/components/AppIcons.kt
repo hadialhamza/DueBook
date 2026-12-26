@@ -1,1680 +1,454 @@
 package com.duebook.app.ui.components
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * Lightweight local definitions for the 28 rounded Material icons used in DueBook,
- * replacing the 83 MB material-icons-extended JAR (11,400+ unused icon classes).
+ * Curated Phosphor Icons (Regular / Bold / Duotone) compiled directly as ImageVectors.
+ * Replaces both Material Icons and material-icons-extended with zero extra library bloat.
  */
 object AppIcons {
 
-    private var _arrowForwardIos: ImageVector? = null
-    val ArrowForwardIos: ImageVector
-        get() {
-            if (_arrowForwardIos != null) return _arrowForwardIos!!
-            _arrowForwardIos = ImageVector.Builder(
-                name = "Rounded.ArrowForwardIos",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f, autoMirror = true
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(7.38f, 21.01f)
-                    curveToRelative(0.49f, 0.49f, 1.28f, 0.49f, 1.77f, 0f)
-                    lineToRelative(8.31f, -8.31f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
-                    lineTo(9.15f, 2.98f)
-                    curveToRelative(-0.49f, -0.49f, -1.28f, -0.49f, -1.77f, 0f)
-                    reflectiveCurveToRelative(-0.49f, 1.28f, 0f, 1.77f)
-                    lineTo(14.62f, 12f)
-                    lineToRelative(-7.25f, 7.25f)
-                    curveToRelative(-0.48f, 0.48f, -0.48f, 1.28f, 0.01f, 1.76f)
-                    close()
-                }
-            }.build()
-            return _arrowForwardIos!!
+    private fun phosphor(
+        name: String,
+        paths: List<Pair<String, Float>>
+    ): ImageVector {
+        val builder = ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 256f,
+            viewportHeight = 256f
+        )
+        for ((data, alpha) in paths) {
+            builder.addPath(
+                pathData = addPathNodes(data),
+                fill = SolidColor(Color.Black),
+                fillAlpha = alpha
+            )
         }
+        return builder.build()
+    }
 
-    private var _backspace: ImageVector? = null
-    val Backspace: ImageVector
-        get() {
-            if (_backspace != null) return _backspace!!
-            _backspace = ImageVector.Builder(
-                name = "Rounded.Backspace",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f, autoMirror = true
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(22f, 3f)
-                    lineTo(7f, 3f)
-                    curveToRelative(-0.69f, 0f, -1.23f, 0.35f, -1.59f, 0.88f)
-                    lineTo(0.37f, 11.45f)
-                    curveToRelative(-0.22f, 0.34f, -0.22f, 0.77f, 0f, 1.11f)
-                    lineToRelative(5.04f, 7.56f)
-                    curveToRelative(0.36f, 0.52f, 0.9f, 0.88f, 1.59f, 0.88f)
-                    horizontalLineToRelative(15f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    lineTo(24f, 5f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    close()
-                    moveTo(18.3f, 16.3f)
-                    curveToRelative(-0.39f, 0.39f, -1.02f, 0.39f, -1.41f, 0f)
-                    lineTo(14f, 13.41f)
-                    lineToRelative(-2.89f, 2.89f)
-                    curveToRelative(-0.39f, 0.39f, -1.02f, 0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, -0.39f, -0.39f, -1.02f, 0f, -1.41f)
-                    lineTo(12.59f, 12f)
-                    lineTo(9.7f, 9.11f)
-                    curveToRelative(-0.39f, -0.39f, -0.39f, -1.02f, 0f, -1.41f)
-                    curveToRelative(0.39f, -0.39f, 1.02f, -0.39f, 1.41f, 0f)
-                    lineTo(14f, 10.59f)
-                    lineToRelative(2.89f, -2.89f)
-                    curveToRelative(0.39f, -0.39f, 1.02f, -0.39f, 1.41f, 0f)
-                    curveToRelative(0.39f, 0.39f, 0.39f, 1.02f, 0f, 1.41f)
-                    lineTo(15.41f, 12f)
-                    lineToRelative(2.89f, 2.89f)
-                    curveToRelative(0.38f, 0.38f, 0.38f, 1.02f, 0f, 1.41f)
-                    close()
-                }
-            }.build()
-            return _backspace!!
-        }
+    val ArrowBack: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.arrow-left.bold",
+            paths = listOf(
+                "M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z" to 1.0f
+            )
+        )
+    }
 
-    private var _logout: ImageVector? = null
-    val Logout: ImageVector
-        get() {
-            if (_logout != null) return _logout!!
-            _logout = ImageVector.Builder(
-                name = "Rounded.Logout",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f, autoMirror = true
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(5f, 5f)
-                    horizontalLineToRelative(6f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(5f)
-                    curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
-                    verticalLineToRelative(14f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(6f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(5f)
-                    verticalLineTo(5f)
-                    close()
-                }
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(20.65f, 11.65f)
-                    lineToRelative(-2.79f, -2.79f)
-                    curveTo(17.54f, 8.54f, 17f, 8.76f, 17f, 9.21f)
-                    verticalLineTo(11f)
-                    horizontalLineToRelative(-7f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(7f)
-                    verticalLineToRelative(1.79f)
-                    curveToRelative(0f, 0.45f, 0.54f, 0.67f, 0.85f, 0.35f)
-                    lineToRelative(2.79f, -2.79f)
-                    curveTo(20.84f, 12.16f, 20.84f, 11.84f, 20.65f, 11.65f)
-                    close()
-                }
-            }.build()
-            return _logout!!
-        }
+    val CaretRight: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.caret-right.bold",
+            paths = listOf(
+                "M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z" to 1.0f
+            )
+        )
+    }
 
-    private var _sort: ImageVector? = null
-    val Sort: ImageVector
-        get() {
-            if (_sort != null) return _sort!!
-            _sort = ImageVector.Builder(
-                name = "Rounded.Sort",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f, autoMirror = true
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(4f, 18f)
-                    horizontalLineToRelative(4f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    lineTo(4f, 16f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveToRelative(0.45f, 1f, 1f, 1f)
-                    close()
-                    moveTo(3f, 7f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(16f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    lineTo(4f, 6f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    close()
-                    moveTo(4f, 13f)
-                    horizontalLineToRelative(10f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    lineTo(4f, 11f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveToRelative(0.45f, 1f, 1f, 1f)
-                    close()
-                }
-            }.build()
-            return _sort!!
-        }
+    val CaretDown: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.caret-down.bold",
+            paths = listOf(
+                "M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z" to 1.0f
+            )
+        )
+    }
 
-    private var _accountBalanceWallet: ImageVector? = null
-    val AccountBalanceWallet: ImageVector
-        get() {
-            if (_accountBalanceWallet != null) return _accountBalanceWallet!!
-            _accountBalanceWallet = ImageVector.Builder(
-                name = "Rounded.AccountBalanceWallet",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(10f, 16f)
-                    lineTo(10f, 8f)
-                    curveToRelative(0f, -1.1f, 0.89f, -2f, 2f, -2f)
-                    horizontalLineToRelative(9f)
-                    lineTo(21f, 5f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    lineTo(5f, 3f)
-                    curveToRelative(-1.11f, 0f, -2f, 0.9f, -2f, 2f)
-                    verticalLineToRelative(14f)
-                    curveToRelative(0f, 1.1f, 0.89f, 2f, 2f, 2f)
-                    horizontalLineToRelative(14f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    verticalLineToRelative(-1f)
-                    horizontalLineToRelative(-9f)
-                    curveToRelative(-1.11f, 0f, -2f, -0.9f, -2f, -2f)
-                    close()
-                    moveTo(13f, 8f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(6f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(9f)
-                    lineTo(22f, 8f)
-                    horizontalLineToRelative(-9f)
-                    close()
-                    moveTo(16f, 13.5f)
-                    curveToRelative(-0.83f, 0f, -1.5f, -0.67f, -1.5f, -1.5f)
-                    reflectiveCurveToRelative(0.67f, -1.5f, 1.5f, -1.5f)
-                    reflectiveCurveToRelative(1.5f, 0.67f, 1.5f, 1.5f)
-                    reflectiveCurveToRelative(-0.67f, 1.5f, -1.5f, 1.5f)
-                    close()
-                }
-            }.build()
-            return _accountBalanceWallet!!
-        }
+    val CaretUp: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.caret-up.bold",
+            paths = listOf(
+                "M216.49,168.49a12,12,0,0,1-17,0L128,97,56.49,168.49a12,12,0,0,1-17-17l80-80a12,12,0,0,1,17,0l80,80A12,12,0,0,1,216.49,168.49Z" to 1.0f
+            )
+        )
+    }
 
-    private var _addCircleOutline: ImageVector? = null
-    val AddCircleOutline: ImageVector
-        get() {
-            if (_addCircleOutline != null) return _addCircleOutline!!
-            _addCircleOutline = ImageVector.Builder(
-                name = "Rounded.AddCircleOutline",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12f, 7f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(3f)
-                    lineTo(8f, 11f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveToRelative(0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(3f)
-                    verticalLineToRelative(3f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-3f)
-                    horizontalLineToRelative(3f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    horizontalLineToRelative(-3f)
-                    lineTo(13f, 8f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    close()
-                    moveTo(12f, 2f)
-                    curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
-                    reflectiveCurveToRelative(4.48f, 10f, 10f, 10f)
-                    reflectiveCurveToRelative(10f, -4.48f, 10f, -10f)
-                    reflectiveCurveTo(17.52f, 2f, 12f, 2f)
-                    close()
-                    moveTo(12f, 20f)
-                    curveToRelative(-4.41f, 0f, -8f, -3.59f, -8f, -8f)
-                    reflectiveCurveToRelative(3.59f, -8f, 8f, -8f)
-                    reflectiveCurveToRelative(8f, 3.59f, 8f, 8f)
-                    reflectiveCurveToRelative(-3.59f, 8f, -8f, 8f)
-                    close()
-                }
-            }.build()
-            return _addCircleOutline!!
-        }
+    val MoreVert: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.dots-three-vertical.bold",
+            paths = listOf(
+                "M112,60a16,16,0,1,1,16,16A16,16,0,0,1,112,60Zm16,52a16,16,0,1,0,16,16A16,16,0,0,0,128,112Zm0,68a16,16,0,1,0,16,16A16,16,0,0,0,128,180Z" to 1.0f
+            )
+        )
+    }
 
-    private var _arrowDownward: ImageVector? = null
-    val ArrowDownward: ImageVector
-        get() {
-            if (_arrowDownward != null) return _arrowDownward!!
-            _arrowDownward = ImageVector.Builder(
-                name = "Rounded.ArrowDownward",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(11f, 5f)
-                    verticalLineToRelative(11.17f)
-                    lineToRelative(-4.88f, -4.88f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.42f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
-                    lineToRelative(6.59f, 6.59f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineToRelative(6.59f, -6.59f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    lineTo(13f, 16.17f)
-                    verticalLineTo(5f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    close()
-                }
-            }.build()
-            return _arrowDownward!!
-        }
+    val Add: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.plus.bold",
+            paths = listOf(
+                "M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z" to 1.0f
+            )
+        )
+    }
 
-    private var _arrowUpward: ImageVector? = null
-    val ArrowUpward: ImageVector
-        get() {
-            if (_arrowUpward != null) return _arrowUpward!!
-            _arrowUpward = ImageVector.Builder(
-                name = "Rounded.ArrowUpward",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(13f, 19f)
-                    verticalLineTo(7.83f)
-                    lineToRelative(4.88f, 4.88f)
-                    curveToRelative(0.39f, 0.39f, 1.03f, 0.39f, 1.42f, 0f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
-                    lineToRelative(-6.59f, -6.59f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    lineToRelative(-6.6f, 6.58f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineTo(11f, 7.83f)
-                    verticalLineTo(19f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    close()
-                }
-            }.build()
-            return _arrowUpward!!
-        }
+    val Close: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.x.bold",
+            paths = listOf(
+                "M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z" to 1.0f
+            )
+        )
+    }
 
-    private var _bolt: ImageVector? = null
-    val Bolt: ImageVector
-        get() {
-            if (_bolt != null) return _bolt!!
-            _bolt = ImageVector.Builder(
-                name = "Rounded.Bolt",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(10.67f, 21f)
-                    lineTo(10.67f, 21f)
-                    curveToRelative(-0.35f, 0f, -0.62f, -0.31f, -0.57f, -0.66f)
-                    lineTo(11f, 14f)
-                    horizontalLineTo(7.5f)
-                    curveToRelative(-0.88f, 0f, -0.33f, -0.75f, -0.31f, -0.78f)
-                    curveToRelative(1.26f, -2.23f, 3.15f, -5.53f, 5.65f, -9.93f)
-                    curveToRelative(0.1f, -0.18f, 0.3f, -0.29f, 0.5f, -0.29f)
-                    horizontalLineToRelative(0f)
-                    curveToRelative(0.35f, 0f, 0.62f, 0.31f, 0.57f, 0.66f)
-                    lineTo(13.01f, 10f)
-                    horizontalLineToRelative(3.51f)
-                    curveToRelative(0.4f, 0f, 0.62f, 0.19f, 0.4f, 0.66f)
-                    curveToRelative(-3.29f, 5.74f, -5.2f, 9.09f, -5.75f, 10.05f)
-                    curveTo(11.07f, 20.89f, 10.88f, 21f, 10.67f, 21f)
-                    close()
-                }
-            }.build()
-            return _bolt!!
-        }
+    val Check: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.check.bold",
+            paths = listOf(
+                "M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z" to 1.0f
+            )
+        )
+    }
 
-    private var _brightnessAuto: ImageVector? = null
-    val BrightnessAuto: ImageVector
-        get() {
-            if (_brightnessAuto != null) return _brightnessAuto!!
-            _brightnessAuto = ImageVector.Builder(
-                name = "Rounded.BrightnessAuto",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(10.85f, 12.65f)
-                    horizontalLineToRelative(2.3f)
-                    lineTo(12f, 9f)
-                    lineToRelative(-1.15f, 3.65f)
-                    close()
-                    moveTo(20f, 8.69f)
-                    lineTo(20f, 6f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    horizontalLineToRelative(-2.69f)
-                    lineToRelative(-1.9f, -1.9f)
-                    curveToRelative(-0.78f, -0.78f, -2.05f, -0.78f, -2.83f, 0f)
-                    lineTo(8.69f, 4f)
-                    lineTo(6f, 4f)
-                    curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
-                    verticalLineToRelative(2.69f)
-                    lineToRelative(-1.9f, 1.9f)
-                    curveToRelative(-0.78f, 0.78f, -0.78f, 2.05f, 0f, 2.83f)
-                    lineToRelative(1.9f, 1.9f)
-                    lineTo(4f, 18f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(2.69f)
-                    lineToRelative(1.9f, 1.9f)
-                    curveToRelative(0.78f, 0.78f, 2.05f, 0.78f, 2.83f, 0f)
-                    lineToRelative(1.9f, -1.9f)
-                    lineTo(18f, 20f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    verticalLineToRelative(-2.69f)
-                    lineToRelative(1.9f, -1.9f)
-                    curveToRelative(0.78f, -0.78f, 0.78f, -2.05f, 0f, -2.83f)
-                    lineTo(20f, 8.69f)
-                    close()
-                    moveTo(14.09f, 15.4f)
-                    lineTo(13.6f, 14f)
-                    horizontalLineToRelative(-3.2f)
-                    lineToRelative(-0.49f, 1.4f)
-                    curveToRelative(-0.13f, 0.36f, -0.46f, 0.6f, -0.84f, 0.6f)
-                    curveToRelative(-0.62f, 0f, -1.05f, -0.61f, -0.84f, -1.19f)
-                    lineToRelative(2.44f, -6.86f)
-                    curveToRelative(0.2f, -0.57f, 0.73f, -0.95f, 1.33f, -0.95f)
-                    curveToRelative(0.6f, 0f, 1.13f, 0.38f, 1.34f, 0.94f)
-                    lineToRelative(2.44f, 6.86f)
-                    curveToRelative(0.21f, 0.58f, -0.22f, 1.19f, -0.84f, 1.19f)
-                    curveToRelative(-0.39f, 0.01f, -0.72f, -0.23f, -0.85f, -0.59f)
-                    close()
-                }
-            }.build()
-            return _brightnessAuto!!
-        }
+    val Search: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.magnifying-glass.regular",
+            paths = listOf(
+                "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z" to 1.0f
+            )
+        )
+    }
 
-    private var _calculate: ImageVector? = null
-    val Calculate: ImageVector
-        get() {
-            if (_calculate != null) return _calculate!!
-            _calculate = ImageVector.Builder(
-                name = "Rounded.Calculate",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(19f, 3f)
-                    horizontalLineTo(5f)
-                    curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
-                    verticalLineToRelative(14f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(14f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    verticalLineTo(5f)
-                    curveTo(21f, 3.9f, 20.1f, 3f, 19f, 3f)
-                    close()
-                    moveTo(13.56f, 6.53f)
-                    lineTo(13.56f, 6.53f)
-                    curveToRelative(0.29f, -0.29f, 0.77f, -0.29f, 1.06f, 0f)
-                    lineToRelative(0.88f, 0.88f)
-                    lineToRelative(0.88f, -0.88f)
-                    curveToRelative(0.29f, -0.29f, 0.77f, -0.29f, 1.06f, 0f)
-                    lineToRelative(0f, 0f)
-                    curveToRelative(0.29f, 0.29f, 0.29f, 0.77f, 0f, 1.06f)
-                    lineToRelative(-0.88f, 0.88f)
-                    lineToRelative(0.88f, 0.88f)
-                    curveToRelative(0.29f, 0.29f, 0.29f, 0.77f, 0f, 1.06f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(-0.29f, 0.29f, -0.77f, 0.29f, -1.06f, 0f)
-                    lineTo(15.5f, 9.54f)
-                    lineToRelative(-0.88f, 0.88f)
-                    curveToRelative(-0.29f, 0.29f, -0.77f, 0.29f, -1.06f, 0f)
-                    lineToRelative(0f, 0f)
-                    curveToRelative(-0.29f, -0.29f, -0.29f, -0.77f, 0f, -1.06f)
-                    lineToRelative(0.88f, -0.88f)
-                    lineToRelative(-0.88f, -0.88f)
-                    curveTo(13.26f, 7.3f, 13.26f, 6.82f, 13.56f, 6.53f)
-                    close()
-                    moveTo(7f, 7.72f)
-                    horizontalLineToRelative(3.5f)
-                    curveToRelative(0.41f, 0f, 0.75f, 0.34f, 0.75f, 0.75f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, 0.41f, -0.34f, 0.75f, -0.75f, 0.75f)
-                    horizontalLineTo(7f)
-                    curveToRelative(-0.41f, 0f, -0.75f, -0.34f, -0.75f, -0.75f)
-                    verticalLineToRelative(0f)
-                    curveTo(6.25f, 8.06f, 6.59f, 7.72f, 7f, 7.72f)
-                    close()
-                    moveTo(10.75f, 16f)
-                    horizontalLineTo(9.5f)
-                    verticalLineToRelative(1.25f)
-                    curveTo(9.5f, 17.66f, 9.16f, 18f, 8.75f, 18f)
-                    horizontalLineToRelative(0f)
-                    curveTo(8.34f, 18f, 8f, 17.66f, 8f, 17.25f)
-                    verticalLineTo(16f)
-                    horizontalLineTo(6.75f)
-                    curveTo(6.34f, 16f, 6f, 15.66f, 6f, 15.25f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, -0.41f, 0.34f, -0.75f, 0.75f, -0.75f)
-                    horizontalLineTo(8f)
-                    verticalLineToRelative(-1.25f)
-                    curveToRelative(0f, -0.41f, 0.34f, -0.75f, 0.75f, -0.75f)
-                    horizontalLineToRelative(0f)
-                    curveToRelative(0.41f, 0f, 0.75f, 0.34f, 0.75f, 0.75f)
-                    verticalLineToRelative(1.25f)
-                    horizontalLineToRelative(1.25f)
-                    curveToRelative(0.41f, 0f, 0.75f, 0.34f, 0.75f, 0.75f)
-                    verticalLineToRelative(0f)
-                    curveTo(11.5f, 15.66f, 11.16f, 16f, 10.75f, 16f)
-                    close()
-                    moveTo(17.25f, 17.25f)
-                    horizontalLineToRelative(-3.5f)
-                    curveToRelative(-0.41f, 0f, -0.75f, -0.34f, -0.75f, -0.75f)
-                    lineToRelative(0f, 0f)
-                    curveToRelative(0f, -0.41f, 0.34f, -0.75f, 0.75f, -0.75f)
-                    horizontalLineToRelative(3.5f)
-                    curveToRelative(0.41f, 0f, 0.75f, 0.34f, 0.75f, 0.75f)
-                    lineToRelative(0f, 0f)
-                    curveTo(18f, 16.91f, 17.66f, 17.25f, 17.25f, 17.25f)
-                    close()
-                    moveTo(17.25f, 14.75f)
-                    horizontalLineToRelative(-3.5f)
-                    curveTo(13.34f, 14.75f, 13f, 14.41f, 13f, 14f)
-                    verticalLineToRelative(0f)
-                    curveToRelative(0f, -0.41f, 0.34f, -0.75f, 0.75f, -0.75f)
-                    horizontalLineToRelative(3.5f)
-                    curveToRelative(0.41f, 0f, 0.75f, 0.34f, 0.75f, 0.75f)
-                    verticalLineToRelative(0f)
-                    curveTo(18f, 14.41f, 17.66f, 14.75f, 17.25f, 14.75f)
-                    close()
-                }
-            }.build()
-            return _calculate!!
-        }
+    val Share: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.share-network.regular",
+            paths = listOf(
+                "M176,160a39.89,39.89,0,0,0-28.62,12.09l-46.1-29.63a39.8,39.8,0,0,0,0-28.92l46.1-29.63a40,40,0,1,0-8.66-13.45l-46.1,29.63a40,40,0,1,0,0,55.82l46.1,29.63A40,40,0,1,0,176,160Zm0-128a24,24,0,1,1-24,24A24,24,0,0,1,176,32ZM64,152a24,24,0,1,1,24-24A24,24,0,0,1,64,152Zm112,72a24,24,0,1,1,24-24A24,24,0,0,1,176,224Z" to 1.0f
+            )
+        )
+    }
 
-    private var _calendarToday: ImageVector? = null
-    val CalendarToday: ImageVector
-        get() {
-            if (_calendarToday != null) return _calendarToday!!
-            _calendarToday = ImageVector.Builder(
-                name = "Rounded.CalendarToday",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(20f, 3f)
-                    horizontalLineToRelative(-1f)
-                    lineTo(19f, 2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(1f)
-                    lineTo(7f, 3f)
-                    lineTo(7f, 2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(1f)
-                    lineTo(4f, 3f)
-                    curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
-                    verticalLineToRelative(16f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(16f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    lineTo(22f, 5f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    close()
-                    moveTo(19f, 21f)
-                    lineTo(5f, 21f)
-                    curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
-                    lineTo(4f, 8f)
-                    horizontalLineToRelative(16f)
-                    verticalLineToRelative(12f)
-                    curveToRelative(0f, 0.55f, -0.45f, 1f, -1f, 1f)
-                    close()
-                }
-            }.build()
-            return _calendarToday!!
-        }
+    val Edit: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.pencil-simple.regular",
+            paths = listOf(
+                "M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z" to 1.0f
+            )
+        )
+    }
 
-    private var _checkCircleOutline: ImageVector? = null
-    val CheckCircleOutline: ImageVector
-        get() {
-            if (_checkCircleOutline != null) return _checkCircleOutline!!
-            _checkCircleOutline = ImageVector.Builder(
-                name = "Rounded.CheckCircleOutline",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12f, 2f)
-                    curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
-                    reflectiveCurveToRelative(4.48f, 10f, 10f, 10f)
-                    reflectiveCurveToRelative(10f, -4.48f, 10f, -10f)
-                    reflectiveCurveTo(17.52f, 2f, 12f, 2f)
-                    close()
-                    moveTo(12f, 20f)
-                    curveToRelative(-4.41f, 0f, -8f, -3.59f, -8f, -8f)
-                    reflectiveCurveToRelative(3.59f, -8f, 8f, -8f)
-                    reflectiveCurveToRelative(8f, 3.59f, 8f, 8f)
-                    reflectiveCurveToRelative(-3.59f, 8f, -8f, 8f)
-                    close()
-                    moveTo(15.88f, 8.29f)
-                    lineTo(10f, 14.17f)
-                    lineToRelative(-1.88f, -1.88f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
-                    lineToRelative(2.59f, 2.59f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineTo(17.3f, 9.7f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.42f, 0f)
-                    close()
-                }
-            }.build()
-            return _checkCircleOutline!!
-        }
+    val Delete: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.trash.regular",
+            paths = listOf(
+                "M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z" to 1.0f
+            )
+        )
+    }
 
-    private var _cloudDone: ImageVector? = null
-    val CloudDone: ImageVector
-        get() {
-            if (_cloudDone != null) return _cloudDone!!
-            _cloudDone = ImageVector.Builder(
-                name = "Rounded.CloudDone",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(19.35f, 10.04f)
-                    curveTo(18.67f, 6.59f, 15.64f, 4f, 12f, 4f)
-                    curveTo(9.11f, 4f, 6.6f, 5.64f, 5.35f, 8.04f)
-                    curveTo(2.34f, 8.36f, 0f, 10.91f, 0f, 14f)
-                    curveToRelative(0f, 3.31f, 2.69f, 6f, 6f, 6f)
-                    horizontalLineToRelative(13f)
-                    curveToRelative(2.76f, 0f, 5f, -2.24f, 5f, -5f)
-                    curveToRelative(0f, -2.64f, -2.05f, -4.78f, -4.65f, -4.96f)
-                    close()
-                    moveTo(10.71f, 16.29f)
-                    curveToRelative(-0.39f, 0.39f, -1.02f, 0.39f, -1.41f, 0f)
-                    lineTo(7.2f, 14.2f)
-                    curveToRelative(-0.39f, -0.39f, -0.39f, -1.02f, 0f, -1.41f)
-                    curveToRelative(0.39f, -0.39f, 1.02f, -0.39f, 1.41f, 0f)
-                    lineTo(10f, 14.18f)
-                    lineToRelative(4.48f, -4.48f)
-                    curveToRelative(0.39f, -0.39f, 1.02f, -0.39f, 1.41f, 0f)
-                    curveToRelative(0.39f, 0.39f, 0.39f, 1.02f, 0f, 1.41f)
-                    lineToRelative(-5.18f, 5.18f)
-                    close()
-                }
-            }.build()
-            return _cloudDone!!
-        }
+    val Backspace: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.backspace.regular",
+            paths = listOf(
+                "M216,40H68.53a16.08,16.08,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11A16.08,16.08,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM61.67,204.12,68.53,200h0ZM216,200H68.53l-43.2-72,43.2-72H216ZM106.34,146.34,124.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128l18.35,18.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32Z" to 1.0f
+            )
+        )
+    }
 
-    private var _darkMode: ImageVector? = null
-    val DarkMode: ImageVector
-        get() {
-            if (_darkMode != null) return _darkMode!!
-            _darkMode = ImageVector.Builder(
-                name = "Rounded.DarkMode",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(11.01f, 3.05f)
-                    curveTo(6.51f, 3.54f, 3f, 7.36f, 3f, 12f)
-                    curveToRelative(0f, 4.97f, 4.03f, 9f, 9f, 9f)
-                    curveToRelative(4.63f, 0f, 8.45f, -3.5f, 8.95f, -8f)
-                    curveToRelative(0.09f, -0.79f, -0.78f, -1.42f, -1.54f, -0.95f)
-                    curveToRelative(-0.84f, 0.54f, -1.84f, 0.85f, -2.91f, 0.85f)
-                    curveToRelative(-2.98f, 0f, -5.4f, -2.42f, -5.4f, -5.4f)
-                    curveToRelative(0f, -1.06f, 0.31f, -2.06f, 0.84f, -2.89f)
-                    curveTo(12.39f, 3.94f, 11.9f, 2.98f, 11.01f, 3.05f)
-                    close()
-                }
-            }.build()
-            return _darkMode!!
-        }
+    val SignOut: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.sign-out.regular",
+            paths = listOf(
+                "M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z" to 1.0f
+            )
+        )
+    }
 
-    private var _deleteOutline: ImageVector? = null
-    val DeleteOutline: ImageVector
-        get() {
-            if (_deleteOutline != null) return _deleteOutline!!
-            _deleteOutline = ImageVector.Builder(
-                name = "Rounded.DeleteOutline",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(6f, 19f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(8f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    lineTo(18f, 9f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    lineTo(8f, 7f)
-                    curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
-                    verticalLineToRelative(10f)
-                    close()
-                    moveTo(9f, 9f)
-                    horizontalLineToRelative(6f)
-                    curveToRelative(0.55f, 0f, 1f, 0.45f, 1f, 1f)
-                    verticalLineToRelative(8f)
-                    curveToRelative(0f, 0.55f, -0.45f, 1f, -1f, 1f)
-                    lineTo(9f, 19f)
-                    curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
-                    verticalLineToRelative(-8f)
-                    curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
-                    close()
-                    moveTo(15.5f, 4f)
-                    lineToRelative(-0.71f, -0.71f)
-                    curveToRelative(-0.18f, -0.18f, -0.44f, -0.29f, -0.7f, -0.29f)
-                    lineTo(9.91f, 3f)
-                    curveToRelative(-0.26f, 0f, -0.52f, 0.11f, -0.7f, 0.29f)
-                    lineTo(8.5f, 4f)
-                    lineTo(6f, 4f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveToRelative(0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(12f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    horizontalLineToRelative(-2.5f)
-                    close()
-                }
-            }.build()
-            return _deleteOutline!!
-        }
+    val Storefront: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.storefront.duotone",
+            paths = listOf(
+                "M224,96v16a32,32,0,0,1-64,0V96H96v16a32,32,0,0,1-64,0V96L46.34,45.8A8,8,0,0,1,54,40H202a8,8,0,0,1,7.69,5.8Z" to 0.2f,
+                "M231.69,93.81,217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.81A7.94,7.94,0,0,0,24,96v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96A7.94,7.94,0,0,0,231.69,93.81ZM54,48H202l11.42,40H42.61Zm98,56v8a24,24,0,0,1-48,0v-8ZM51.06,132.2A24,24,0,0,1,40,112v-8H88v8a24,24,0,0,1-35.12,21.26A7.88,7.88,0,0,0,51.06,132.2ZM200,208H56V151.2a40.57,40.57,0,0,0,8,.8,40,40,0,0,0,32-16,40,40,0,0,0,64,0,40,40,0,0,0,32,16,40.57,40.57,0,0,0,8-.8Zm16-96a24,24,0,0,1-11.07,20.2,8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48Z" to 1.0f
+            )
+        )
+    }
 
-    private var _doneAll: ImageVector? = null
-    val DoneAll: ImageVector
-        get() {
-            if (_doneAll != null) return _doneAll!!
-            _doneAll = ImageVector.Builder(
-                name = "Rounded.DoneAll",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(17.3f, 6.3f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    lineToRelative(-5.64f, 5.64f)
-                    lineToRelative(1.41f, 1.41f)
-                    lineTo(17.3f, 7.7f)
-                    curveToRelative(0.38f, -0.38f, 0.38f, -1.02f, 0f, -1.4f)
-                    close()
-                    moveTo(21.54f, 6.29f)
-                    lineToRelative(-9.88f, 9.88f)
-                    lineToRelative(-3.48f, -3.47f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
-                    lineToRelative(4.18f, 4.18f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineTo(22.95f, 7.71f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
-                    horizontalLineToRelative(-0.01f)
-                    curveToRelative(-0.38f, -0.4f, -1.01f, -0.4f, -1.4f, -0.01f)
-                    close()
-                    moveTo(1.12f, 14.12f)
-                    lineTo(5.3f, 18.3f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineToRelative(0.7f, -0.7f)
-                    lineToRelative(-4.88f, -4.9f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.03f, 0f, 1.42f)
-                    close()
-                }
-            }.build()
-            return _doneAll!!
-        }
+    val Person: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.user.duotone",
+            paths = listOf(
+                "M192,96a64,64,0,1,1-64-64A64,64,0,0,1,192,96Z" to 0.2f,
+                "M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z" to 1.0f
+            )
+        )
+    }
 
-    private var _lightMode: ImageVector? = null
-    val LightMode: ImageVector
-        get() {
-            if (_lightMode != null) return _lightMode!!
-            _lightMode = ImageVector.Builder(
-                name = "Rounded.LightMode",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12f, 7f)
-                    curveToRelative(-2.76f, 0f, -5f, 2.24f, -5f, 5f)
-                    reflectiveCurveToRelative(2.24f, 5f, 5f, 5f)
-                    reflectiveCurveToRelative(5f, -2.24f, 5f, -5f)
-                    reflectiveCurveTo(14.76f, 7f, 12f, 7f)
-                    lineTo(12f, 7f)
-                    close()
-                    moveTo(2f, 13f)
-                    lineToRelative(2f, 0f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    lineToRelative(-2f, 0f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveTo(1.45f, 13f, 2f, 13f)
-                    close()
-                    moveTo(20f, 13f)
-                    lineToRelative(2f, 0f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    reflectiveCurveToRelative(-0.45f, -1f, -1f, -1f)
-                    lineToRelative(-2f, 0f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    reflectiveCurveTo(19.45f, 13f, 20f, 13f)
-                    close()
-                    moveTo(11f, 2f)
-                    verticalLineToRelative(2f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    verticalLineTo(2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveTo(11f, 1.45f, 11f, 2f)
-                    close()
-                    moveTo(11f, 20f)
-                    verticalLineToRelative(2f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    curveTo(11.45f, 19f, 11f, 19.45f, 11f, 20f)
-                    close()
-                    moveTo(5.99f, 4.58f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.03f, 0f, 1.41f)
-                    lineToRelative(1.06f, 1.06f)
-                    curveToRelative(0.39f, 0.39f, 1.03f, 0.39f, 1.41f, 0f)
-                    reflectiveCurveToRelative(0.39f, -1.03f, 0f, -1.41f)
-                    lineTo(5.99f, 4.58f)
-                    close()
-                    moveTo(18.36f, 16.95f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.41f, 0f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.03f, 0f, 1.41f)
-                    lineToRelative(1.06f, 1.06f)
-                    curveToRelative(0.39f, 0.39f, 1.03f, 0.39f, 1.41f, 0f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.03f, 0f, -1.41f)
-                    lineTo(18.36f, 16.95f)
-                    close()
-                    moveTo(19.42f, 5.99f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.03f, 0f, -1.41f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.41f, 0f)
-                    lineToRelative(-1.06f, 1.06f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.03f, 0f, 1.41f)
-                    reflectiveCurveToRelative(1.03f, 0.39f, 1.41f, 0f)
-                    lineTo(19.42f, 5.99f)
-                    close()
-                    moveTo(7.05f, 18.36f)
-                    curveToRelative(0.39f, -0.39f, 0.39f, -1.03f, 0f, -1.41f)
-                    curveToRelative(-0.39f, -0.39f, -1.03f, -0.39f, -1.41f, 0f)
-                    lineToRelative(-1.06f, 1.06f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.03f, 0f, 1.41f)
-                    reflectiveCurveToRelative(1.03f, 0.39f, 1.41f, 0f)
-                    lineTo(7.05f, 18.36f)
-                    close()
-                }
-            }.build()
-            return _lightMode!!
-        }
+    val Pharmacy: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.first-aid.duotone",
+            paths = listOf(
+                "M224,104v48a8,8,0,0,1-8,8H160v56a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V160H40a8,8,0,0,1-8-8V104a8,8,0,0,1,8-8H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8V96h56A8,8,0,0,1,224,104Z" to 0.2f,
+                "M216,88H168V40a16,16,0,0,0-16-16H104A16,16,0,0,0,88,40V88H40a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H88v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V168h48a16,16,0,0,0,16-16V104A16,16,0,0,0,216,88Zm0,64H160a8,8,0,0,0-8,8v56H104V160a8,8,0,0,0-8-8H40V104H96a8,8,0,0,0,8-8V40h48V96a8,8,0,0,0,8,8h56Z" to 1.0f
+            )
+        )
+    }
 
-    private var _localPharmacy: ImageVector? = null
-    val LocalPharmacy: ImageVector
-        get() {
-            if (_localPharmacy != null) return _localPharmacy!!
-            _localPharmacy = ImageVector.Builder(
-                name = "Rounded.LocalPharmacy",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(18.89f, 5f)
-                    horizontalLineToRelative(-0.53f)
-                    lineToRelative(0.71f, -1.97f)
-                    curveToRelative(0.24f, -0.65f, -0.1f, -1.37f, -0.75f, -1.6f)
-                    curveToRelative(-0.65f, -0.24f, -1.37f, 0.1f, -1.61f, 0.75f)
-                    lineTo(15.69f, 5f)
-                    horizontalLineTo(5.1f)
-                    curveTo(3.73f, 5f, 2.77f, 6.34f, 3.2f, 7.63f)
-                    lineTo(5f, 13f)
-                    lineToRelative(-1.79f, 5.37f)
-                    curveTo(2.77f, 19.66f, 3.74f, 21f, 5.1f, 21f)
-                    horizontalLineToRelative(13.78f)
-                    curveToRelative(1.36f, 0f, 2.33f, -1.34f, 1.9f, -2.63f)
-                    lineTo(19f, 13f)
-                    lineToRelative(1.78f, -5.37f)
-                    curveTo(21.21f, 6.34f, 20.25f, 5f, 18.89f, 5f)
-                    close()
-                    moveTo(15f, 14f)
-                    horizontalLineToRelative(-2f)
-                    verticalLineToRelative(2f)
-                    curveToRelative(0f, 0.55f, -0.45f, 1f, -1f, 1f)
-                    reflectiveCurveToRelative(-1f, -0.45f, -1f, -1f)
-                    verticalLineToRelative(-2f)
-                    horizontalLineTo(9f)
-                    curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
-                    reflectiveCurveToRelative(0.45f, -1f, 1f, -1f)
-                    horizontalLineToRelative(2f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
-                    reflectiveCurveToRelative(1f, 0.45f, 1f, 1f)
-                    verticalLineToRelative(2f)
-                    horizontalLineToRelative(2f)
-                    curveToRelative(0.55f, 0f, 1f, 0.45f, 1f, 1f)
-                    reflectiveCurveToRelative(-0.45f, 1f, -1f, 1f)
-                    close()
-                }
-            }.build()
-            return _localPharmacy!!
-        }
+    val Food: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.fork-knife.duotone",
+            paths = listOf(
+                "M208,40V168H152S152,64,208,40Z" to 0.2f,
+                "M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z" to 1.0f
+            )
+        )
+    }
 
-    private var _payments: ImageVector? = null
-    val Payments: ImageVector
-        get() {
-            if (_payments != null) return _payments!!
-            _payments = ImageVector.Builder(
-                name = "Rounded.Payments",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(23f, 8f)
-                    verticalLineToRelative(10f)
-                    curveToRelative(0f, 1.1f, -0.9f, 2f, -2f, 2f)
-                    horizontalLineTo(5f)
-                    curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
-                    curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
-                    horizontalLineToRelative(16f)
-                    verticalLineTo(8f)
-                    curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
-                    reflectiveCurveTo(23f, 7.45f, 23f, 8f)
-                    close()
-                    moveTo(4f, 16f)
-                    curveToRelative(-1.66f, 0f, -3f, -1.34f, -3f, -3f)
-                    verticalLineTo(7f)
-                    curveToRelative(0f, -1.66f, 1.34f, -3f, 3f, -3f)
-                    horizontalLineToRelative(12f)
-                    curveToRelative(1.66f, 0f, 3f, 1.34f, 3f, 3f)
-                    verticalLineToRelative(7f)
-                    curveToRelative(0f, 1.1f, -0.9f, 2f, -2f, 2f)
-                    horizontalLineTo(4f)
-                    close()
-                    moveTo(7f, 10f)
-                    curveToRelative(0f, 1.66f, 1.34f, 3f, 3f, 3f)
-                    reflectiveCurveToRelative(3f, -1.34f, 3f, -3f)
-                    reflectiveCurveToRelative(-1.34f, -3f, -3f, -3f)
-                    reflectiveCurveTo(7f, 8.34f, 7f, 10f)
-                    close()
-                }
-            }.build()
-            return _payments!!
-        }
+    val Utility: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.lightning.duotone",
+            paths = listOf(
+                "M96,240l16-80L48,136,160,16,144,96l64,24Z" to 0.2f,
+                "M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z" to 1.0f
+            )
+        )
+    }
 
-    private var _photoCamera: ImageVector? = null
-    val PhotoCamera: ImageVector
-        get() {
-            if (_photoCamera != null) return _photoCamera!!
-            _photoCamera = ImageVector.Builder(
-                name = "Rounded.PhotoCamera",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12f, 12f)
-                    moveToRelative(-3f, 0f)
-                    arcToRelative(3f, 3f, 0f, true, true, 6f, 0f)
-                    arcToRelative(3f, 3f, 0f, true, true, -6f, 0f)
-                }
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(20f, 4f)
-                    horizontalLineToRelative(-3.17f)
-                    lineToRelative(-1.24f, -1.35f)
-                    curveToRelative(-0.37f, -0.41f, -0.91f, -0.65f, -1.47f, -0.65f)
-                    lineTo(9.88f, 2f)
-                    curveToRelative(-0.56f, 0f, -1.1f, 0.24f, -1.48f, 0.65f)
-                    lineTo(7.17f, 4f)
-                    lineTo(4f, 4f)
-                    curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
-                    verticalLineToRelative(12f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(16f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    lineTo(22f, 6f)
-                    curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                    close()
-                    moveTo(12f, 17f)
-                    curveToRelative(-2.76f, 0f, -5f, -2.24f, -5f, -5f)
-                    reflectiveCurveToRelative(2.24f, -5f, 5f, -5f)
-                    reflectiveCurveToRelative(5f, 2.24f, 5f, 5f)
-                    reflectiveCurveToRelative(-2.24f, 5f, -5f, 5f)
-                    close()
-                }
-            }.build()
-            return _photoCamera!!
-        }
+    val Wallet: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.wallet.duotone",
+            paths = listOf(
+                "M224,80V192a8,8,0,0,1-8,8H56a16,16,0,0,1-16-16V56A16,16,0,0,0,56,72H216A8,8,0,0,1,224,80Z" to 0.2f,
+                "M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,128H56a8,8,0,0,1-8-8V78.63A23.84,23.84,0,0,0,56,80H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z" to 1.0f
+            )
+        )
+    }
 
-    private var _restaurant: ImageVector? = null
-    val Restaurant: ImageVector
-        get() {
-            if (_restaurant != null) return _restaurant!!
-            _restaurant = ImageVector.Builder(
-                name = "Rounded.Restaurant",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(16f, 6f)
-                    verticalLineToRelative(6f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(1f)
-                    verticalLineToRelative(7f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    lineTo(21f, 3.13f)
-                    curveToRelative(0f, -0.65f, -0.61f, -1.13f, -1.24f, -0.98f)
-                    curveTo(17.6f, 2.68f, 16f, 4.51f, 16f, 6f)
-                    close()
-                    moveTo(11f, 9f)
-                    lineTo(9f, 9f)
-                    lineTo(9f, 3f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(6f)
-                    lineTo(5f, 9f)
-                    lineTo(5f, 3f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(6f)
-                    curveToRelative(0f, 2.21f, 1.79f, 4f, 4f, 4f)
-                    verticalLineToRelative(8f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    reflectiveCurveToRelative(1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-8f)
-                    curveToRelative(2.21f, 0f, 4f, -1.79f, 4f, -4f)
-                    lineTo(13f, 3f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    reflectiveCurveToRelative(-1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(6f)
-                    close()
-                }
-            }.build()
-            return _restaurant!!
-        }
+    val AddCircle: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.plus-circle.duotone",
+            paths = listOf(
+                "M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" to 0.2f,
+                "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48-88a8,8,0,0,1-8,8H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32A8,8,0,0,1,176,128Z" to 1.0f
+            )
+        )
+    }
 
-    private var _schedule: ImageVector? = null
-    val Schedule: ImageVector
-        get() {
-            if (_schedule != null) return _schedule!!
-            _schedule = ImageVector.Builder(
-                name = "Rounded.Schedule",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(11.99f, 2f)
-                    curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
-                    reflectiveCurveToRelative(4.47f, 10f, 9.99f, 10f)
-                    curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
-                    reflectiveCurveTo(17.52f, 2f, 11.99f, 2f)
-                    close()
-                    moveTo(12f, 20f)
-                    curveToRelative(-4.42f, 0f, -8f, -3.58f, -8f, -8f)
-                    reflectiveCurveToRelative(3.58f, -8f, 8f, -8f)
-                    reflectiveCurveToRelative(8f, 3.58f, 8f, 8f)
-                    reflectiveCurveToRelative(-3.58f, 8f, -8f, 8f)
-                    close()
-                    moveTo(11.78f, 7f)
-                    horizontalLineToRelative(-0.06f)
-                    curveToRelative(-0.4f, 0f, -0.72f, 0.32f, -0.72f, 0.72f)
-                    verticalLineToRelative(4.72f)
-                    curveToRelative(0f, 0.35f, 0.18f, 0.68f, 0.49f, 0.86f)
-                    lineToRelative(4.15f, 2.49f)
-                    curveToRelative(0.34f, 0.2f, 0.78f, 0.1f, 0.98f, -0.24f)
-                    curveToRelative(0.21f, -0.34f, 0.1f, -0.79f, -0.25f, -0.99f)
-                    lineToRelative(-3.87f, -2.3f)
-                    lineTo(12.5f, 7.72f)
-                    curveToRelative(0f, -0.4f, -0.32f, -0.72f, -0.72f, -0.72f)
-                    close()
-                }
-            }.build()
-            return _schedule!!
-        }
+    val CheckCircle: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.check-circle.duotone",
+            paths = listOf(
+                "M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" to 0.2f,
+                "M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z" to 1.0f
+            )
+        )
+    }
 
-    private var _sortByAlpha: ImageVector? = null
-    val SortByAlpha: ImageVector
-        get() {
-            if (_sortByAlpha != null) return _sortByAlpha!!
-            _sortByAlpha = ImageVector.Builder(
-                name = "Rounded.SortByAlpha",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12.93f, 2.65f)
-                    curveToRelative(-0.2f, -0.2f, -0.51f, -0.2f, -0.71f, 0f)
-                    lineToRelative(-2.01f, 2.01f)
-                    horizontalLineToRelative(4.72f)
-                    lineToRelative(-2f, -2.01f)
-                    close()
-                    moveTo(12.23f, 21.35f)
-                    curveToRelative(0.2f, 0.2f, 0.51f, 0.2f, 0.71f, 0f)
-                    lineToRelative(1.98f, -1.98f)
-                    horizontalLineToRelative(-4.66f)
-                    lineToRelative(1.97f, 1.98f)
-                    close()
-                    moveTo(10.98f, 17.73f)
-                    curveToRelative(0.6f, 0f, 1.01f, -0.6f, 0.79f, -1.16f)
-                    lineTo(8.04f, 7.03f)
-                    curveToRelative(-0.18f, -0.46f, -0.63f, -0.76f, -1.12f, -0.76f)
-                    curveToRelative(-0.49f, 0f, -0.94f, 0.3f, -1.12f, 0.76f)
-                    lineToRelative(-3.74f, 9.53f)
-                    curveToRelative(-0.22f, 0.56f, 0.19f, 1.16f, 0.79f, 1.16f)
-                    curveToRelative(0.35f, 0f, 0.67f, -0.22f, 0.8f, -0.55f)
-                    lineToRelative(0.71f, -1.9f)
-                    horizontalLineToRelative(5.11f)
-                    lineToRelative(0.71f, 1.9f)
-                    curveToRelative(0.13f, 0.34f, 0.45f, 0.56f, 0.8f, 0.56f)
-                    close()
-                    moveTo(4.97f, 13.64f)
-                    lineToRelative(1.94f, -5.18f)
-                    lineToRelative(1.94f, 5.18f)
-                    lineTo(4.97f, 13.64f)
-                    close()
-                    moveTo(21.05f, 16.14f)
-                    horizontalLineToRelative(-5.33f)
-                    lineToRelative(5.72f, -8.29f)
-                    curveToRelative(0.46f, -0.66f, -0.02f, -1.57f, -0.82f, -1.57f)
-                    horizontalLineToRelative(-6.48f)
-                    curveToRelative(-0.44f, 0f, -0.79f, 0.36f, -0.79f, 0.8f)
-                    verticalLineToRelative(0.01f)
-                    curveToRelative(0f, 0.44f, 0.36f, 0.8f, 0.79f, 0.8f)
-                    horizontalLineToRelative(5.09f)
-                    lineToRelative(-5.73f, 8.28f)
-                    curveToRelative(-0.46f, 0.66f, 0.02f, 1.57f, 0.82f, 1.57f)
-                    horizontalLineToRelative(6.72f)
-                    curveToRelative(0.44f, 0f, 0.79f, -0.36f, 0.79f, -0.79f)
-                    curveToRelative(0.02f, -0.45f, -0.34f, -0.81f, -0.78f, -0.81f)
-                    close()
-                }
-            }.build()
-            return _sortByAlpha!!
-        }
+    val DoneAll: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.checks.bold",
+            paths = listOf(
+                "M152.41,88.56l-89.6,88a12,12,0,0,1-16.82,0L7.59,138.85a12,12,0,0,1,16.82-17.13l30,29.46,81.19-79.74a12,12,0,0,1,16.82,17.12Zm96.15-17a12,12,0,0,0-17-.15L150.4,151.18l-7.88-7.74a12,12,0,0,0-16.82,17.12l16.29,16a12,12,0,0,0,16.82,0l89.6-88A12,12,0,0,0,248.56,71.59Z" to 1.0f
+            )
+        )
+    }
 
-    private var _storefront: ImageVector? = null
-    val Storefront: ImageVector
-        get() {
-            if (_storefront != null) return _storefront!!
-            _storefront = ImageVector.Builder(
-                name = "Rounded.Storefront",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(21.9f, 7.89f)
-                    lineToRelative(-1.05f, -3.37f)
-                    curveToRelative(-0.22f, -0.9f, -1f, -1.52f, -1.91f, -1.52f)
-                    horizontalLineTo(5.05f)
-                    curveToRelative(-0.9f, 0f, -1.69f, 0.63f, -1.9f, 1.52f)
-                    lineTo(2.1f, 7.89f)
-                    curveTo(1.64f, 9.86f, 2.95f, 11f, 3f, 11.06f)
-                    verticalLineTo(19f)
-                    curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-                    horizontalLineToRelative(14f)
-                    curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-                    verticalLineToRelative(-7.94f)
-                    curveTo(22.12f, 9.94f, 22.09f, 8.65f, 21.9f, 7.89f)
-                    close()
-                    moveTo(13f, 5f)
-                    horizontalLineToRelative(1.96f)
-                    lineToRelative(0.54f, 3.52f)
-                    curveTo(15.59f, 9.23f, 15.11f, 10f, 14.22f, 10f)
-                    curveTo(13.55f, 10f, 13f, 9.41f, 13f, 8.69f)
-                    verticalLineTo(5f)
-                    close()
-                    moveTo(6.44f, 8.86f)
-                    curveTo(6.36f, 9.51f, 5.84f, 10f, 5.23f, 10f)
-                    curveTo(4.3f, 10f, 3.88f, 9.03f, 4.04f, 8.36f)
-                    lineTo(5.05f, 5f)
-                    horizontalLineToRelative(1.97f)
-                    lineTo(6.44f, 8.86f)
-                    close()
-                    moveTo(11f, 8.69f)
-                    curveTo(11f, 9.41f, 10.45f, 10f, 9.71f, 10f)
-                    curveToRelative(-0.75f, 0f, -1.3f, -0.7f, -1.22f, -1.48f)
-                    lineTo(9.04f, 5f)
-                    horizontalLineTo(11f)
-                    verticalLineTo(8.69f)
-                    close()
-                    moveTo(18.77f, 10f)
-                    curveToRelative(-0.61f, 0f, -1.14f, -0.49f, -1.21f, -1.14f)
-                    lineTo(16.98f, 5f)
-                    lineToRelative(1.93f, -0.01f)
-                    lineToRelative(1.05f, 3.37f)
-                    curveTo(20.12f, 9.03f, 19.71f, 10f, 18.77f, 10f)
-                    close()
-                }
-            }.build()
-            return _storefront!!
-        }
+    val Payments: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.money.duotone",
+            paths = listOf(
+                "M160,128a32,32,0,1,1-32-32A32,32,0,0,1,160,128Zm40-64a48.85,48.85,0,0,0,40,40V64Zm0,128h40V152A48.85,48.85,0,0,0,200,192ZM16,152v40H56A48.85,48.85,0,0,0,16,152Zm0-48A48.85,48.85,0,0,0,56,64H16Z" to 0.2f,
+                "M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152ZM240,56H16a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8H240a8,8,0,0,0,8-8V64A8,8,0,0,0,240,56ZM24,72H45.37A40.81,40.81,0,0,1,24,93.37Zm0,112V162.63A40.81,40.81,0,0,1,45.37,184Zm208,0H210.63A40.81,40.81,0,0,1,232,162.63Zm0-38.35A56.78,56.78,0,0,0,193.65,184H62.35A56.78,56.78,0,0,0,24,145.65v-35.3A56.78,56.78,0,0,0,62.35,72h131.3A56.78,56.78,0,0,0,232,110.35Zm0-52.28A40.81,40.81,0,0,1,210.63,72H232Z" to 1.0f
+            )
+        )
+    }
 
-    private var _sync: ImageVector? = null
-    val Sync: ImageVector
-        get() {
-            if (_sync != null) return _sync!!
-            _sync = ImageVector.Builder(
-                name = "Rounded.Sync",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(12f, 4f)
-                    lineTo(12f, 2.21f)
-                    curveToRelative(0f, -0.45f, -0.54f, -0.67f, -0.85f, -0.35f)
-                    lineToRelative(-2.8f, 2.79f)
-                    curveToRelative(-0.2f, 0.2f, -0.2f, 0.51f, 0f, 0.71f)
-                    lineToRelative(2.79f, 2.79f)
-                    curveToRelative(0.32f, 0.31f, 0.86f, 0.09f, 0.86f, -0.36f)
-                    lineTo(12f, 6f)
-                    curveToRelative(3.31f, 0f, 6f, 2.69f, 6f, 6f)
-                    curveToRelative(0f, 0.79f, -0.15f, 1.56f, -0.44f, 2.25f)
-                    curveToRelative(-0.15f, 0.36f, -0.04f, 0.77f, 0.23f, 1.04f)
-                    curveToRelative(0.51f, 0.51f, 1.37f, 0.33f, 1.64f, -0.34f)
-                    curveToRelative(0.37f, -0.91f, 0.57f, -1.91f, 0.57f, -2.95f)
-                    curveToRelative(0f, -4.42f, -3.58f, -8f, -8f, -8f)
-                    close()
-                    moveTo(12f, 18f)
-                    curveToRelative(-3.31f, 0f, -6f, -2.69f, -6f, -6f)
-                    curveToRelative(0f, -0.79f, 0.15f, -1.56f, 0.44f, -2.25f)
-                    curveToRelative(0.15f, -0.36f, 0.04f, -0.77f, -0.23f, -1.04f)
-                    curveToRelative(-0.51f, -0.51f, -1.37f, -0.33f, -1.64f, 0.34f)
-                    curveTo(4.2f, 9.96f, 4f, 10.96f, 4f, 12f)
-                    curveToRelative(0f, 4.42f, 3.58f, 8f, 8f, 8f)
-                    verticalLineToRelative(1.79f)
-                    curveToRelative(0f, 0.45f, 0.54f, 0.67f, 0.85f, 0.35f)
-                    lineToRelative(2.79f, -2.79f)
-                    curveToRelative(0.2f, -0.2f, 0.2f, -0.51f, 0f, -0.71f)
-                    lineToRelative(-2.79f, -2.79f)
-                    curveToRelative(-0.31f, -0.31f, -0.85f, -0.09f, -0.85f, 0.36f)
-                    lineTo(12f, 18f)
-                    close()
-                }
-            }.build()
-            return _sync!!
-        }
+    val ArrowDue: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.arrow-up-right.bold",
+            paths = listOf(
+                "M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z" to 1.0f
+            )
+        )
+    }
 
-    private var _trendingUp: ImageVector? = null
-    val TrendingUp: ImageVector
-        get() {
-            if (_trendingUp != null) return _trendingUp!!
-            _trendingUp = ImageVector.Builder(
-                name = "Rounded.TrendingUp",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(16.85f, 6.85f)
-                    lineToRelative(1.44f, 1.44f)
-                    lineToRelative(-4.88f, 4.88f)
-                    lineToRelative(-3.29f, -3.29f)
-                    curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
-                    lineToRelative(-6f, 6.01f)
-                    curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineTo(9.41f, 12f)
-                    lineToRelative(3.29f, 3.29f)
-                    curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
-                    lineToRelative(5.59f, -5.58f)
-                    lineToRelative(1.44f, 1.44f)
-                    curveToRelative(0.31f, 0.31f, 0.85f, 0.09f, 0.85f, -0.35f)
-                    verticalLineTo(6.5f)
-                    curveToRelative(0.01f, -0.28f, -0.21f, -0.5f, -0.49f, -0.5f)
-                    horizontalLineToRelative(-4.29f)
-                    curveToRelative(-0.45f, 0f, -0.67f, 0.54f, -0.36f, 0.85f)
-                    close()
-                }
-            }.build()
-            return _trendingUp!!
-        }
+    val ArrowPaid: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.arrow-down-left.bold",
+            paths = listOf(
+                "M200.49,72.48,93,180h75a12,12,0,0,1,0,24H64a12,12,0,0,1-12-12V88a12,12,0,0,1,24,0v75L183.51,55.51a12,12,0,0,1,17,17Z" to 1.0f
+            )
+        )
+    }
 
-    private var _viewList: ImageVector? = null
-    val ViewList: ImageVector
-        get() {
-            if (_viewList != null) return _viewList!!
-            _viewList = ImageVector.Builder(
-                name = "Rounded.ViewList",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f
-            ).apply {
-                path(
-                    fill = SolidColor(Color.Black),
-                    fillAlpha = 1f,
-                    stroke = null,
-                    strokeAlpha = 1f,
-                    strokeLineWidth = 1f,
-                    strokeLineCap = StrokeCap.Butt,
-                    strokeLineJoin = StrokeJoin.Bevel,
-                    strokeLineMiter = 1f,
-                    pathFillType = PathFillType.NonZero
-                ) {
-                    moveTo(4f, 14f)
-                    horizontalLineToRelative(2f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(4f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(2f)
-                    curveTo(3f, 13.55f, 3.45f, 14f, 4f, 14f)
-                    close()
-                    moveTo(4f, 19f)
-                    horizontalLineToRelative(2f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(4f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(2f)
-                    curveTo(3f, 18.55f, 3.45f, 19f, 4f, 19f)
-                    close()
-                    moveTo(4f, 9f)
-                    horizontalLineToRelative(2f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineTo(6f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(4f)
-                    curveTo(3.45f, 5f, 3f, 5.45f, 3f, 6f)
-                    verticalLineToRelative(2f)
-                    curveTo(3f, 8.55f, 3.45f, 9f, 4f, 9f)
-                    close()
-                    moveTo(9f, 14f)
-                    horizontalLineToRelative(11f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(9f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(2f)
-                    curveTo(8f, 13.55f, 8.45f, 14f, 9f, 14f)
-                    close()
-                    moveTo(9f, 19f)
-                    horizontalLineToRelative(11f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineToRelative(-2f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(9f)
-                    curveToRelative(-0.55f, 0f, -1f, 0.45f, -1f, 1f)
-                    verticalLineToRelative(2f)
-                    curveTo(8f, 18.55f, 8.45f, 19f, 9f, 19f)
-                    close()
-                    moveTo(8f, 6f)
-                    verticalLineToRelative(2f)
-                    curveToRelative(0f, 0.55f, 0.45f, 1f, 1f, 1f)
-                    horizontalLineToRelative(11f)
-                    curveToRelative(0.55f, 0f, 1f, -0.45f, 1f, -1f)
-                    verticalLineTo(6f)
-                    curveToRelative(0f, -0.55f, -0.45f, -1f, -1f, -1f)
-                    horizontalLineTo(9f)
-                    curveTo(8.45f, 5f, 8f, 5.45f, 8f, 6f)
-                    close()
-                }
-            }.build()
-            return _viewList!!
-        }
+    val Calculator: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.calculator.regular",
+            paths = listOf(
+                "M80,120h96a8,8,0,0,0,8-8V64a8,8,0,0,0-8-8H80a8,8,0,0,0-8,8v48A8,8,0,0,0,80,120Zm8-48h80v32H88ZM200,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V40A16,16,0,0,0,200,24Zm0,192H56V40H200ZM100,148a12,12,0,1,1-12-12A12,12,0,0,1,100,148Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,140,148Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,180,148Zm-80,40a12,12,0,1,1-12-12A12,12,0,0,1,100,188Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,140,188Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,180,188Z" to 1.0f
+            )
+        )
+    }
+
+    val Calendar: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.calendar-blank.regular",
+            paths = listOf(
+                "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z" to 1.0f
+            )
+        )
+    }
+
+    val Phone: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.phone.regular",
+            paths = listOf(
+                "M222.37,158.46l-47.11-21.11-.13-.06a16,16,0,0,0-15.17,1.4,8.12,8.12,0,0,0-.75.56L134.87,160c-15.42-7.49-31.34-23.29-38.83-38.51l20.78-24.71c.2-.25.39-.5.57-.77a16,16,0,0,0,1.32-15.06l0-.12L97.54,33.64a16,16,0,0,0-16.62-9.52A56.26,56.26,0,0,0,32,80c0,79.4,64.6,144,144,144a56.26,56.26,0,0,0,55.88-48.92A16,16,0,0,0,222.37,158.46ZM176,208A128.14,128.14,0,0,1,48,80,40.2,40.2,0,0,1,82.87,40a.61.61,0,0,0,0,.12l21,47L83.2,111.86a6.13,6.13,0,0,0-.57.77,16,16,0,0,0-1,15.7c9.06,18.53,27.73,37.06,46.46,46.11a16,16,0,0,0,15.75-1.14,8.44,8.44,0,0,0,.74-.56L168.89,152l47,21.05h0s.08,0,.11,0A40.21,40.21,0,0,1,176,208Z" to 1.0f
+            )
+        )
+    }
+
+    val Location: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.map-pin.regular",
+            paths = listOf(
+                "M128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Zm0-112a88.1,88.1,0,0,0-88,88c0,31.4,14.51,64.68,42,96.25a254.19,254.19,0,0,0,41.45,38.3,8,8,0,0,0,9.18,0A254.19,254.19,0,0,0,174,200.25c27.45-31.57,42-64.85,42-96.25A88.1,88.1,0,0,0,128,16Zm0,206c-16.53-13-72-60.75-72-118a72,72,0,0,1,144,0C200,161.23,144.53,209,128,222Z" to 1.0f
+            )
+        )
+    }
+
+    val AccountCircle: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.user-circle.regular",
+            paths = listOf(
+                "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z" to 1.0f
+            )
+        )
+    }
+
+    val Camera: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.camera.regular",
+            paths = listOf(
+                "M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H80a8,8,0,0,0,6.66-3.56L100.28,48h55.43l13.63,20.44A8,8,0,0,0,176,72h32a8,8,0,0,1,8,8ZM128,88a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,88Zm0,72a28,28,0,1,1,28-28A28,28,0,0,1,128,160Z" to 1.0f
+            )
+        )
+    }
+
+    val CloudDone: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.cloud-check.duotone",
+            paths = listOf(
+                "M240,128a80,80,0,0,1-80,80H72A56,56,0,1,1,85.92,97.74l0,.1A80,80,0,0,1,240,128Z" to 0.2f,
+                "M160,40A88.09,88.09,0,0,0,81.29,88.67,64,64,0,1,0,72,216h88a88,88,0,0,0,0-176Zm0,160H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.29.11A88,88,0,0,0,72,128a8,8,0,0,0,16,0,72,72,0,1,1,72,72Zm37.66-93.66a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L144,148.69l42.34-42.35A8,8,0,0,1,197.66,106.34Z" to 1.0f
+            )
+        )
+    }
+
+    val Sync: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.arrows-clockwise.bold",
+            paths = listOf(
+                "M228,48V96a12,12,0,0,1-12,12H168a12,12,0,0,1,0-24h19l-7.8-7.8a75.55,75.55,0,0,0-53.32-22.26h-.43A75.49,75.49,0,0,0,72.39,75.57,12,12,0,1,1,55.61,58.41a99.38,99.38,0,0,1,69.87-28.47H126A99.42,99.42,0,0,1,196.2,59.23L204,67V48a12,12,0,0,1,24,0ZM183.61,180.43a75.49,75.49,0,0,1-53.09,21.63h-.43A75.55,75.55,0,0,1,76.77,179.8L69,172H88a12,12,0,0,0,0-24H40a12,12,0,0,0-12,12v48a12,12,0,0,0,24,0V189l7.8,7.8A99.42,99.42,0,0,0,130,226.06h.56a99.38,99.38,0,0,0,69.87-28.47,12,12,0,0,0-16.78-17.16Z" to 1.0f
+            )
+        )
+    }
+
+    val ViewList: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.list-bullets.regular",
+            paths = listOf(
+                "M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z" to 1.0f
+            )
+        )
+    }
+
+    val Clock: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.clock.regular",
+            paths = listOf(
+                "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z" to 1.0f
+            )
+        )
+    }
+
+    val Sort: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.funnel-simple.regular",
+            paths = listOf(
+                "M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z" to 1.0f
+            )
+        )
+    }
+
+    val SortAlpha: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.sort-ascending.regular",
+            paths = listOf(
+                "M128,128a8,8,0,0,1-8,8H48a8,8,0,0,1,0-16h72A8,8,0,0,1,128,128ZM48,72H184a8,8,0,0,0,0-16H48a8,8,0,0,0,0,16Zm56,112H48a8,8,0,0,0,0,16h56a8,8,0,0,0,0-16Zm125.66-21.66a8,8,0,0,0-11.32,0L192,188.69V112a8,8,0,0,0-16,0v76.69l-26.34-26.35a8,8,0,0,0-11.32,11.32l40,40a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,229.66,162.34Z" to 1.0f
+            )
+        )
+    }
+
+    val TrendingUp: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.trend-up.bold",
+            paths = listOf(
+                "M244,56v64a12,12,0,0,1-24,0V85l-75.51,75.52a12,12,0,0,1-17,0L96,129,32.49,192.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0L136,135l67-67H168a12,12,0,0,1,0-24h64A12,12,0,0,1,244,56Z" to 1.0f
+            )
+        )
+    }
+
+    val ThemeSystem: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.circle-half.regular",
+            paths = listOf(
+                "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,16.37a86.4,86.4,0,0,1,16,3V212.67a86.4,86.4,0,0,1-16,3Zm32,9.26a87.81,87.81,0,0,1,16,10.54V195.83a87.81,87.81,0,0,1-16,10.54ZM40,128a88.11,88.11,0,0,1,80-87.63V215.63A88.11,88.11,0,0,1,40,128Zm160,50.54V77.46a87.82,87.82,0,0,1,0,101.08Z" to 1.0f
+            )
+        )
+    }
+
+    val ThemeLight: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.sun.regular",
+            paths = listOf(
+                "M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" to 1.0f
+            )
+        )
+    }
+
+    val ThemeDark: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.moon.regular",
+            paths = listOf(
+                "M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z" to 1.0f
+            )
+        )
+    }
+
+    val EmptyLedger: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.book-open-text.duotone",
+            paths = listOf(
+                "M232,56V200H160a32,32,0,0,0-32,32V88a32,32,0,0,1,32-32Z" to 0.2f,
+                "M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64ZM160,88h40a8,8,0,0,1,0,16H160a8,8,0,0,1,0-16Zm48,40a8,8,0,0,1-8,8H160a8,8,0,0,1,0-16h40A8,8,0,0,1,208,128Zm0,32a8,8,0,0,1-8,8H160a8,8,0,0,1,0-16h40A8,8,0,0,1,208,160Z" to 1.0f
+            )
+        )
+    }
+
+    val EmptySearch: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.magnifying-glass.duotone",
+            paths = listOf(
+                "M192,112a80,80,0,1,1-80-80A80,80,0,0,1,192,112Z" to 0.2f,
+                "M229.66,218.34,179.6,168.28a88.21,88.21,0,1,0-11.32,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z" to 1.0f
+            )
+        )
+    }
+
+    val EmptyEntries: ImageVector by lazy {
+        phosphor(
+            name = "phosphor.receipt.duotone",
+            paths = listOf(
+                "M224,56V208l-32-16-32,16-32-16L96,208,64,192,32,208V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" to 0.2f,
+                "M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z" to 1.0f
+            )
+        )
+    }
+
 }

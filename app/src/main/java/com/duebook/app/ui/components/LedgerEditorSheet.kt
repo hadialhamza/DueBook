@@ -7,28 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,11 +30,11 @@ import com.duebook.app.data.DueBookRepository
 import com.duebook.app.model.BDT_SYMBOL
 import com.duebook.app.model.Ledger
 import com.duebook.app.model.LedgerCategory
+import com.duebook.app.ui.theme.DueBookDimens
 import com.duebook.app.ui.theme.JetBrainsMonoFontFamily
 import com.duebook.app.util.ExpressionEvaluator
 import com.duebook.app.util.Money
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerEditorSheet(
     editingLedger: Ledger? = null,
@@ -63,8 +49,6 @@ fun LedgerEditorSheet(
         note: String?
     ) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     var name by remember { mutableStateOf(editingLedger?.name.orEmpty()) }
     var category by remember { mutableStateOf(editingLedger?.category ?: LedgerCategory.SHOP) }
     var openingDueInput by remember {
@@ -81,11 +65,10 @@ fun LedgerEditorSheet(
     val isNameValid = name.trim().length in 1..DueBookRepository.MAX_NAME_LENGTH
     val isOpeningValid = openingDueInput.isBlank() || evalOpening.isNonNegativeValid
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    DueBookBottomSheet(
+        visible = true,
+        onDismiss = onDismiss,
+        dismissEnabled = !isSaving
     ) {
         Column(
             modifier = Modifier
@@ -93,9 +76,9 @@ fun LedgerEditorSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = DueBookDimens.ScreenPadding)
+                .padding(top = 4.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(DueBookDimens.SectionSpacing)
         ) {
             Text(
                 text = if (editingLedger == null) "New Ledger Account" else "Edit Ledger Account",
@@ -103,50 +86,40 @@ fun LedgerEditorSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = name,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_NAME_LENGTH) name = it },
-                label = { Text("Shop or person name") },
-                placeholder = { Text("e.g. Corner Grocery, Rahim Bhai") },
-                singleLine = true,
+                label = "Shop or person name",
+                placeholder = "e.g. Corner Grocery, Rahim Bhai",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ledger_name_input")
+                inputModifier = Modifier.testTag("ledger_name_input")
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Category",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     LedgerCategory.entries.forEach { cat ->
-                        FilterChip(
+                        DueBookFilterPill(
+                            label = cat.label,
                             selected = category == cat,
-                            onClick = { category = cat },
-                            label = { Text(cat.label) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = cat.icon(),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            },
-                            modifier = Modifier.height(36.dp)
+                            leadingIcon = cat.icon(),
+                            onClick = { category = cat }
                         )
                     }
                 }
             }
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = openingDueInput,
                 onValueChange = { next ->
                     if (next.length <= DueBookRepository.MAX_EXPRESSION_LENGTH &&
@@ -155,86 +128,74 @@ fun LedgerEditorSheet(
                         openingDueInput = next
                     }
                 },
-                label = { Text("Previous due ($BDT_SYMBOL, optional)") },
-                placeholder = { Text("0 or e.g. 250 + 180") },
+                label = "Previous due ($BDT_SYMBOL, optional)",
+                placeholder = "0 or e.g. 250 + 180",
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                isError = openingDueInput.isNotBlank() && !isOpeningValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 supportingText = {
                     when {
                         openingDueInput.isNotBlank() && evalOpening.error != null ->
-                            Text(evalOpening.error, color = MaterialTheme.colorScheme.error)
+                            Text(evalOpening.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && evalOpening.isIncomplete ->
-                            Text("Finish or clear the trailing operator", color = MaterialTheme.colorScheme.error)
+                            Text("Finish or clear the trailing operator", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && openingPaisa != null && openingPaisa < 0L ->
-                            Text("Previous due cannot be negative", color = MaterialTheme.colorScheme.error)
+                            Text("Previous due cannot be negative", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && openingPaisa != null && openingPaisa > Money.MAX_SINGLE_AMOUNT_PAISA ->
-                            Text("Amount is too large", color = MaterialTheme.colorScheme.error)
+                            Text("Amount is too large", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         openingDueInput.isNotBlank() && evalOpening.hasOperators && openingPaisa != null ->
                             Text(
                                 "= ${Money.formatAmount(openingPaisa)}",
-                                fontFamily = JetBrainsMonoFontFamily,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
                                 color = MaterialTheme.colorScheme.primary
                             )
-                        else -> Text("Carry over any existing balance from old notes")
+                        else -> Text(
+                            "Carry over any existing balance from old notes",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
-                isError = openingDueInput.isNotBlank() && !isOpeningValid,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ledger_opening_due_input")
+                inputModifier = Modifier.testTag("ledger_opening_due_input")
             )
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = phone,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_PHONE_LENGTH) phone = it },
-                label = { Text("Phone number (optional)") },
-                placeholder = { Text("For quick contact reference") },
-                leadingIcon = {
-                    Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                singleLine = true,
+                label = "Phone number (optional)",
+                placeholder = "For quick contact reference",
+                leadingIcon = AppIcons.Phone,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ledger_phone_input")
+                inputModifier = Modifier.testTag("ledger_phone_input")
             )
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = address,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_ADDRESS_LENGTH) address = it },
-                label = { Text("Address (optional)") },
-                placeholder = { Text("e.g. House 12, Market Road") },
-                leadingIcon = {
-                    Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                singleLine = true,
+                label = "Address (optional)",
+                placeholder = "e.g. House 12, Market Road",
+                leadingIcon = AppIcons.Location,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ledger_address_input")
+                inputModifier = Modifier.testTag("ledger_address_input")
             )
 
-            OutlinedTextField(
+            DueBookTextField(
                 value = note,
                 onValueChange = { if (it.length <= DueBookRepository.MAX_NOTE_LENGTH) note = it },
-                label = { Text("Note (optional)") },
-                placeholder = { Text("e.g. Monthly groceries, settles on 1st") },
-                singleLine = true,
+                label = "Note (optional)",
+                placeholder = "e.g. Monthly groceries, settles on 1st",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ledger_note_input")
+                inputModifier = Modifier.testTag("ledger_note_input")
             )
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            Button(
+            DueBookButton(
                 onClick = {
-                    val safeOpeningPaisa = openingPaisa ?: return@Button
+                    val safeOpeningPaisa = openingPaisa ?: return@DueBookButton
                     onSave(
                         name.trim(),
                         category,
@@ -244,26 +205,17 @@ fun LedgerEditorSheet(
                         note.trim().ifEmpty { null }
                     )
                 },
-                enabled = isNameValid && isOpeningValid && !isSaving,
-                shape = RoundedCornerShape(12.dp),
+                enabled = isNameValid && isOpeningValid,
+                isLoading = isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
                     .testTag("save_ledger_button")
             ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp)
-                    )
-                } else {
-                    Text(
-                        text = if (editingLedger == null) "Create Account" else "Save Changes",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    text = if (editingLedger == null) "Create Account" else "Save Changes",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

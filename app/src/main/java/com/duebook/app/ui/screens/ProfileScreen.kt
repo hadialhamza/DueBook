@@ -5,7 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,42 +13,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,14 +59,26 @@ import com.duebook.app.model.BackupState
 import com.duebook.app.model.SortOrder
 import com.duebook.app.model.ThemeMode
 import com.duebook.app.ui.components.AppIcons
+import com.duebook.app.ui.components.DueBookButton
+import com.duebook.app.ui.components.DueBookButtonVariant
+import com.duebook.app.ui.components.DueBookCard
+import com.duebook.app.ui.components.DueBookDialog
+import com.duebook.app.ui.components.DueBookFilterPill
+import com.duebook.app.ui.components.DueBookIconButton
 import com.duebook.app.ui.components.DueBookSnackbarHost
+import com.duebook.app.ui.components.DueBookTextField
 import com.duebook.app.ui.components.ProfileAvatar
+import com.duebook.app.ui.components.dueBookGlass
+import com.duebook.app.ui.components.pressBounceClickable
+import com.duebook.app.ui.theme.DueBookDimens
+import com.duebook.app.ui.theme.LocalFinanceColors
 import com.duebook.app.ui.viewmodel.ProfileViewModel
 import com.duebook.app.util.Formatters
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
@@ -89,6 +86,8 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    val finance = LocalFinanceColors.current
 
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val profileLoaded by viewModel.profileLoaded.collectAsStateWithLifecycle()
@@ -98,12 +97,12 @@ fun ProfileScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val hazeState = rememberHazeState()
     var nameInput by remember { mutableStateOf("") }
     var bioInput by remember { mutableStateOf("") }
     var initializedFields by remember { mutableStateOf(false) }
     var isConnecting by remember { mutableStateOf(false) }
 
-    // Wait until Room actually emits the stored profile before seeding editable inputs
     val savedName = profile.displayName.ifBlank { profile.googleName }
     val savedBio = profile.bio
     LaunchedEffect(profileLoaded, savedName, savedBio) {
@@ -187,547 +186,501 @@ fun ProfileScreen(
 
     val effectiveName = profile.displayName.ifBlank { profile.googleName }.ifBlank { "DueBook User" }
     val isBusy = isConnecting || isCheckingDrive || backupState is BackupState.BackingUp || backupState is BackupState.Restoring
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topBarHeight = 56.dp
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { DueBookSnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                expandedHeight = 52.dp,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("profile_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(R.string.profile_and_settings),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            )
-        }
+        containerColor = scheme.background,
+        snackbarHost = { DueBookSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Profile Editor Card
-                item(key = "profile_card") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = DueBookDimens.ContentMaxWidth)
+                        .fillMaxSize()
+                        .hazeSource(hazeState),
+                    contentPadding = PaddingValues(
+                        start = DueBookDimens.ScreenPadding,
+                        end = DueBookDimens.ScreenPadding,
+                        top = statusBarTop + topBarHeight + 12.dp,
+                        bottom = 28.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(DueBookDimens.SectionSpacing)
+                ) {
+                    // Profile Editor Card
+                    item(key = "profile_card") {
+                        DueBookCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(DueBookDimens.CardPadding),
+                                verticalArrangement = Arrangement.spacedBy(DueBookDimens.SectionSpacing)
                             ) {
-                                ProfileAvatar(
-                                    customAvatarPath = profile.customAvatarPath,
-                                    googlePhotoUrl = profile.googlePhotoUrl,
-                                    displayName = effectiveName,
-                                    fallbackEmail = profile.googleEmail,
-                                    fontSize = 20.sp,
-                                    modifier = Modifier.size(54.dp)
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text(
-                                        text = effectiveName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    ProfileAvatar(
+                                        customAvatarPath = profile.customAvatarPath,
+                                        googlePhotoUrl = profile.googlePhotoUrl,
+                                        displayName = effectiveName,
+                                        fallbackEmail = profile.googleEmail,
+                                        fontSize = 20.sp,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .border(1.5.dp, scheme.outline, CircleShape)
                                     )
-                                    if (profile.bio.isNotBlank()) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
                                         Text(
-                                            text = profile.bio,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
+                                            text = effectiveName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = scheme.onSurface,
+                                            maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
-                                    Text(
-                                        text = when {
-                                            hasCustomPhoto -> "Using custom saved photo"
-                                            !profile.googlePhotoUrl.isNullOrBlank() -> "Using Google profile photo"
-                                            else -> "Tap below to choose a photo"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TextButton(
-                                            onClick = {
-                                                photoPickerLauncher.launch(
-                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                                )
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                            modifier = Modifier
-                                                .heightIn(min = 34.dp)
-                                                .testTag("change_photo_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = AppIcons.PhotoCamera,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp)
+                                        if (profile.bio.isNotBlank()) {
+                                            Text(
+                                                text = profile.bio,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = scheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("Change Photo", style = MaterialTheme.typography.labelLarge)
                                         }
-
-                                        if (hasCustomPhoto) {
-                                            TextButton(
-                                                onClick = { viewModel.removeCustomAvatar() },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                                colors = ButtonDefaults.textButtonColors(
-                                                    contentColor = MaterialTheme.colorScheme.error
-                                                ),
+                                        Text(
+                                            text = when {
+                                                hasCustomPhoto -> "Using custom saved photo"
+                                                !profile.googlePhotoUrl.isNullOrBlank() -> "Using Google profile photo"
+                                                else -> "Tap below to choose a photo"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurfaceVariant
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                                 modifier = Modifier
-                                                    .heightIn(min = 34.dp)
-                                                    .testTag("remove_photo_button")
+                                                    .pressBounceClickable(scaleDown = 0.94f) {
+                                                        photoPickerLauncher.launch(
+                                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                        )
+                                                    }
+                                                    .padding(vertical = 4.dp)
+                                                    .testTag("change_photo_button")
                                             ) {
                                                 Icon(
-                                                    imageVector = AppIcons.DeleteOutline,
-                                                    contentDescription = "Remove custom photo",
-                                                    modifier = Modifier.size(15.dp)
+                                                    imageVector = AppIcons.Camera,
+                                                    contentDescription = null,
+                                                    tint = scheme.primary,
+                                                    modifier = Modifier.size(DueBookDimens.IconSmall)
                                                 )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Reset", style = MaterialTheme.typography.labelLarge)
+                                                Text(
+                                                    text = "Change Photo",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = scheme.primary
+                                                )
+                                            }
+
+                                            if (hasCustomPhoto) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier
+                                                        .pressBounceClickable(scaleDown = 0.94f) {
+                                                            viewModel.removeCustomAvatar()
+                                                        }
+                                                        .padding(vertical = 4.dp)
+                                                        .testTag("remove_photo_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = AppIcons.Delete,
+                                                        contentDescription = "Remove custom photo",
+                                                        tint = scheme.error,
+                                                        modifier = Modifier.size(DueBookDimens.IconSmall)
+                                                    )
+                                                    Text(
+                                                        text = "Reset",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = scheme.error
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                HorizontalDivider(color = scheme.outlineVariant)
 
-                            OutlinedTextField(
-                                value = nameInput,
-                                onValueChange = { if (it.length <= 50) nameInput = it },
-                                label = { Text("Display Name") },
-                                placeholder = { Text("Your name or shop name") },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.AccountCircle, contentDescription = null)
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("profile_name_input")
-                            )
-
-                            OutlinedTextField(
-                                value = bioInput,
-                                onValueChange = { if (it.length <= 100) bioInput = it },
-                                label = { Text("Short note / bio (optional)") },
-                                placeholder = { Text("e.g. Monthly household & shop tracker") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("profile_bio_input")
-                            )
-
-                            Button(
-                                onClick = { viewModel.saveProfileDetails(nameInput, bioInput) },
-                                enabled = hasUnsavedProfileChanges,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(42.dp)
-                                    .testTag("save_profile_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                DueBookTextField(
+                                    value = nameInput,
+                                    onValueChange = { if (it.length <= 50) nameInput = it },
+                                    label = "Display Name",
+                                    placeholder = "Your name or shop name",
+                                    leadingIcon = AppIcons.AccountCircle,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                    inputModifier = Modifier.testTag("profile_name_input")
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (hasUnsavedProfileChanges) "Save Changes" else "Saved",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
 
-                // Customization Card (Theme & Sort Order)
-                item(key = "customization_card") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Appearance & Layout",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "App Theme",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                DueBookTextField(
+                                    value = bioInput,
+                                    onValueChange = { if (it.length <= 100) bioInput = it },
+                                    label = "Short note / bio (optional)",
+                                    placeholder = "e.g. Monthly household & shop tracker",
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                    inputModifier = Modifier.testTag("profile_bio_input")
                                 )
-                                Row(
+
+                                DueBookButton(
+                                    onClick = { viewModel.saveProfileDetails(nameInput, bioInput) },
+                                    enabled = hasUnsavedProfileChanges,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    ThemeMode.entries.forEach { mode ->
-                                        val modeIcon = when (mode) {
-                                            ThemeMode.SYSTEM -> AppIcons.BrightnessAuto
-                                            ThemeMode.LIGHT -> AppIcons.LightMode
-                                            ThemeMode.DARK -> AppIcons.DarkMode
-                                        }
-                                        FilterChip(
-                                            selected = profile.themeMode == mode,
-                                            onClick = { viewModel.setThemeMode(mode) },
-                                            label = { Text(mode.label) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = modeIcon,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                            ),
-                                            modifier = Modifier
-                                                .height(36.dp)
-                                                .testTag("theme_${mode.name.lowercase()}")
-                                        )
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        .testTag("save_profile_button")
                                 ) {
                                     Icon(
-                                        imageVector = AppIcons.Sort,
+                                        imageVector = AppIcons.Check,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(DueBookDimens.IconSmall)
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Default Account Sort",
+                                        text = if (hasUnsavedProfileChanges) "Save Changes" else "Saved",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    SortOrder.entries.forEach { order ->
-                                        val sortIcon = when (order) {
-                                            SortOrder.HIGHEST_DUE -> AppIcons.TrendingUp
-                                            SortOrder.RECENT -> AppIcons.Schedule
-                                            SortOrder.NAME_ASC -> AppIcons.SortByAlpha
+                            }
+                        }
+                    }
+
+                    // Customization Card (Theme & Sort Order)
+                    item(key = "customization_card") {
+                        DueBookCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(DueBookDimens.CardPadding),
+                                verticalArrangement = Arrangement.spacedBy(DueBookDimens.SectionSpacing)
+                            ) {
+                                Text(
+                                    text = "Appearance & Layout",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onSurface
+                                )
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "App Theme",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        ThemeMode.entries.forEach { mode ->
+                                            val modeIcon = when (mode) {
+                                                ThemeMode.SYSTEM -> AppIcons.ThemeSystem
+                                                ThemeMode.LIGHT -> AppIcons.ThemeLight
+                                                ThemeMode.DARK -> AppIcons.ThemeDark
+                                            }
+                                            DueBookFilterPill(
+                                                label = mode.label,
+                                                selected = profile.themeMode == mode,
+                                                leadingIcon = modeIcon,
+                                                onClick = { viewModel.setThemeMode(mode) },
+                                                modifier = Modifier.testTag("theme_${mode.name.lowercase()}")
+                                            )
                                         }
-                                        FilterChip(
-                                            selected = profile.sortOrder == order,
-                                            onClick = { viewModel.setSortOrder(order) },
-                                            label = { Text(order.label) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = sortIcon,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                            ),
-                                            modifier = Modifier
-                                                .height(36.dp)
-                                                .testTag("sort_${order.name.lowercase()}")
+                                    }
+                                }
+
+                                HorizontalDivider(color = scheme.outlineVariant)
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Sort,
+                                            contentDescription = null,
+                                            tint = scheme.onSurfaceVariant,
+                                            modifier = Modifier.size(DueBookDimens.IconSmall)
                                         )
+                                        Text(
+                                            text = "Default Account Sort",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        SortOrder.entries.forEach { order ->
+                                            val sortIcon = when (order) {
+                                                SortOrder.HIGHEST_DUE -> AppIcons.TrendingUp
+                                                SortOrder.RECENT -> AppIcons.Clock
+                                                SortOrder.NAME_ASC -> AppIcons.SortAlpha
+                                            }
+                                            DueBookFilterPill(
+                                                label = order.label,
+                                                selected = profile.sortOrder == order,
+                                                leadingIcon = sortIcon,
+                                                onClick = { viewModel.setSortOrder(order) },
+                                                modifier = Modifier.testTag("sort_${order.name.lowercase()}")
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Google Drive AppData Auto-Backup & Restore Card
-                item(key = "google_drive_backup_card") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Google Drive AppData Auto-Backup & Restore Card
+                    item(key = "google_drive_backup_card") {
+                        DueBookCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(DueBookDimens.CardPadding),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = AppIcons.CloudDone,
-                                    contentDescription = null,
-                                    tint = if (profile.isGoogleConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Google Drive Auto-Backup",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            if (!profile.isGoogleConnected) {
-                                Text(
-                                    text = "Sign in with Google to automatically back up all accounts and entries to your private Drive app folder. Restore anytime on a new phone.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Button(
-                                    onClick = { startGoogleConnect(accountEmail = null) },
-                                    enabled = !isBusy,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(42.dp)
-                                        .testTag("google_sign_in_button")
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    if (isConnecting || isCheckingDrive) {
-                                        CircularProgressIndicator(
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    } else {
+                                    Icon(
+                                        imageVector = AppIcons.CloudDone,
+                                        contentDescription = null,
+                                        tint = if (profile.isGoogleConnected) scheme.primary else scheme.onSurfaceVariant,
+                                        modifier = Modifier.size(DueBookDimens.IconLarge)
+                                    )
+                                    Text(
+                                        text = "Google Drive Auto-Backup",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onSurface
+                                    )
+                                }
+
+                                if (!profile.isGoogleConnected) {
+                                    Text(
+                                        text = "Sign in with Google to automatically back up all accounts and entries to your private Drive app folder. Restore anytime on a new phone.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                    DueBookButton(
+                                        onClick = { startGoogleConnect(accountEmail = null) },
+                                        enabled = !isBusy,
+                                        isLoading = isConnecting || isCheckingDrive,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("google_sign_in_button")
+                                    ) {
                                         Text(
                                             text = stringResource(R.string.sign_in_with_google),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                }
-                            } else {
-                                Text(
-                                    text = profile.googleEmail,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                val statusLine = when (val s = backupState) {
-                                    is BackupState.BackingUp -> "Backing up to Google Drive…"
-                                    is BackupState.Restoring -> "Restoring backup…"
-                                    is BackupState.NeedsReconnect -> s.message
-                                    is BackupState.Error -> "Backup paused: ${s.message}"
-                                    is BackupState.Success -> {
-                                        if (profile.hasPendingBackup) {
-                                            "Auto-backup queued (last: ${Formatters.formatRelativeSync(s.syncedAtMillis)})"
-                                        } else {
-                                            "Auto-backup on • Last backup: ${Formatters.formatRelativeSync(s.syncedAtMillis)}"
+                                } else {
+                                    Text(
+                                        text = profile.googleEmail,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurface
+                                    )
+                                    val statusLine = when (val s = backupState) {
+                                        is BackupState.BackingUp -> "Backing up to Google Drive…"
+                                        is BackupState.Restoring -> "Restoring backup…"
+                                        is BackupState.NeedsReconnect -> s.message
+                                        is BackupState.Error -> "Backup paused: ${s.message}"
+                                        is BackupState.Success -> {
+                                            if (profile.hasPendingBackup) {
+                                                "Auto-backup queued (last: ${Formatters.formatRelativeSync(s.syncedAtMillis)})"
+                                            } else {
+                                                "Auto-backup on • Last backup: ${Formatters.formatRelativeSync(s.syncedAtMillis)}"
+                                            }
+                                        }
+                                        BackupState.Idle -> {
+                                            if (profile.hasPendingBackup) {
+                                                "Auto-backup queued (last: ${Formatters.formatRelativeSync(profile.lastSyncedMillis)})"
+                                            } else {
+                                                "Auto-backup on • Last backup: ${Formatters.formatRelativeSync(profile.lastSyncedMillis)}"
+                                            }
                                         }
                                     }
-                                    BackupState.Idle -> {
-                                        if (profile.hasPendingBackup) {
-                                            "Auto-backup queued (last: ${Formatters.formatRelativeSync(profile.lastSyncedMillis)})"
-                                        } else {
-                                            "Auto-backup on • Last backup: ${Formatters.formatRelativeSync(profile.lastSyncedMillis)}"
+                                    Text(
+                                        text = statusLine,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = when {
+                                            backupState is BackupState.NeedsReconnect -> scheme.error
+                                            profile.hasPendingBackup || backupState is BackupState.Error -> finance.warning
+                                            else -> scheme.onSurfaceVariant
                                         }
-                                    }
-                                }
-                                Text(
-                                    text = statusLine,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (backupState is BackupState.NeedsReconnect) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
+                                    )
 
-                                if (backupState is BackupState.NeedsReconnect) {
-                                    Button(
-                                        onClick = { startGoogleConnect(accountEmail = profile.googleEmail) },
-                                        enabled = !isBusy,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(42.dp)
-                                            .testTag("reconnect_drive_button")
-                                    ) {
-                                        Text(
-                                            text = "Reconnect Google Drive",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Button(
-                                        onClick = { viewModel.backupNow() },
-                                        enabled = !isBusy,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(42.dp)
-                                            .testTag("backup_now_button")
-                                    ) {
-                                        if (backupState is BackupState.BackingUp) {
-                                            CircularProgressIndicator(
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(16.dp)
+                                    if (backupState is BackupState.NeedsReconnect) {
+                                        DueBookButton(
+                                            onClick = { startGoogleConnect(accountEmail = profile.googleEmail) },
+                                            enabled = !isBusy,
+                                            variant = DueBookButtonVariant.SecondaryGold,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("reconnect_drive_button")
+                                        ) {
+                                            Text(
+                                                text = "Reconnect Google Drive",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold
                                             )
-                                        } else {
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(DueBookDimens.ItemSpacing)
+                                    ) {
+                                        DueBookButton(
+                                            onClick = { viewModel.backupNow() },
+                                            enabled = !isBusy,
+                                            isLoading = backupState is BackupState.BackingUp,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("backup_now_button")
+                                        ) {
                                             Icon(
                                                 imageVector = AppIcons.Sync,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(DueBookDimens.IconSmall)
                                             )
-                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             Text("Back up now", style = MaterialTheme.typography.labelLarge)
                                         }
-                                    }
 
-                                    OutlinedButton(
-                                        onClick = { viewModel.checkForRestore() },
-                                        enabled = !isBusy,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .height(42.dp)
-                                            .testTag("restore_backup_button")
-                                    ) {
-                                        if (isCheckingDrive || backupState is BackupState.Restoring) {
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        } else {
+                                        DueBookButton(
+                                            onClick = { viewModel.checkForRestore() },
+                                            enabled = !isBusy,
+                                            isLoading = isCheckingDrive || backupState is BackupState.Restoring,
+                                            variant = DueBookButtonVariant.Outline,
+                                            modifier = Modifier.testTag("restore_backup_button")
+                                        ) {
                                             Text("Restore", style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
-                                }
 
-                                OutlinedButton(
-                                    onClick = { viewModel.disconnectGoogle() },
-                                    enabled = !isBusy,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    ),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(42.dp)
-                                        .testTag("sign_out_button")
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Logout,
-                                        contentDescription = "Disconnect Google Drive",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.sign_out), style = MaterialTheme.typography.labelLarge)
+                                    DueBookButton(
+                                        onClick = { viewModel.disconnectGoogle() },
+                                        enabled = !isBusy,
+                                        variant = DueBookButtonVariant.Outline,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sign_out_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.SignOut,
+                                            contentDescription = "Disconnect Google Drive",
+                                            tint = scheme.error,
+                                            modifier = Modifier.size(DueBookDimens.IconSmall)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.sign_out),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = scheme.error
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+            // Frosted Glass Top Bar (Haze)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .dueBookGlass(hazeState = hazeState, showBottomBorder = true)
+                    .padding(top = statusBarTop),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = DueBookDimens.ContentMaxWidth)
+                        .fillMaxWidth()
+                        .height(topBarHeight)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DueBookIconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("profile_back_button")
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ArrowBack,
+                            contentDescription = "Back",
+                            tint = scheme.onBackground,
+                            modifier = Modifier.size(DueBookDimens.IconLarge)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.profile_and_settings),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onBackground
+                    )
+                }
             }
         }
     }
 
     pendingRestore?.let { summary ->
-        AlertDialog(
+        DueBookDialog(
+            visible = true,
             onDismissRequest = { viewModel.dismissRestoreDialog(uploadLocalInstead = false) },
-            title = { Text("Drive Backup Found") },
-            text = {
-                Text(
-                    buildString {
-                        append("Found a backup from ")
-                        append(Formatters.formatRelativeSync(summary.updatedAtMillis))
-                        append(" with ${summary.ledgerCount} account(s) and ${summary.entryCount} entry(ies).\n\n")
-                        append("Restoring will replace current local data on this device.")
-                    }
-                )
+            title = "Drive Backup Found",
+            text = buildString {
+                append("Found a backup from ")
+                append(Formatters.formatRelativeSync(summary.updatedAtMillis))
+                append(" with ${summary.ledgerCount} account(s) and ${summary.entryCount} entry(ies).\n\n")
+                append("Restoring will replace current local data on this device.")
+            },
+            dismissButton = {
+                DueBookButton(
+                    onClick = { viewModel.dismissRestoreDialog(uploadLocalInstead = true) },
+                    variant = DueBookButtonVariant.Ghost
+                ) {
+                    Text("Keep Local")
+                }
             },
             confirmButton = {
-                Button(
+                DueBookButton(
                     onClick = { viewModel.confirmRestore(summary.rawJson) },
                     modifier = Modifier.testTag("confirm_restore_button")
                 ) {
                     Text("Restore Backup")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { viewModel.dismissRestoreDialog(uploadLocalInstead = true) }
-                ) {
-                    Text("Keep Local")
                 }
             }
         )
