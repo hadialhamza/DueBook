@@ -1,7 +1,10 @@
 package com.duebook.app.ui.screens
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.net.toUri
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.duebook.app.BuildConfig
 import com.duebook.app.R
 import com.duebook.app.auth.DriveAuthOutcome
 import com.duebook.app.auth.GoogleDriveAuthHelper
@@ -77,6 +81,9 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import java.io.File
+
+private const val RELEASES_URL = "https://github.com/hadialhamza/DueBook/releases/latest"
+private const val PRIVACY_POLICY_URL = "https://hadialhamza.github.io/DueBook/privacy.html"
 
 @Composable
 fun ProfileScreen(
@@ -168,6 +175,15 @@ fun ProfileScreen(
                     viewModel.showMessage(outcome.message, NotificationTone.Error)
                 }
             }
+        }
+    }
+
+    fun openExternalUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            viewModel.showMessage("No browser found to open this link.", NotificationTone.Error)
         }
     }
 
@@ -601,6 +617,87 @@ fun ProfileScreen(
                                             color = scheme.error
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    // App Version, Manual Updates & Privacy Policy Card
+                    item(key = "app_updates_card") {
+                        DueBookCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(DueBookDimens.CardPadding),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.app_and_updates),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onSurface
+                                    )
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Text(
+                                    text = stringResource(R.string.check_for_updates_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant
+                                )
+
+                                DueBookButton(
+                                    onClick = { openExternalUrl(RELEASES_URL) },
+                                    variant = DueBookButtonVariant.Outline,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("check_updates_button")
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(DueBookDimens.IconSmall)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.check_for_updates),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                HorizontalDivider(color = scheme.outlineVariant)
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pressBounceClickable(scaleDown = 0.98f) {
+                                            openExternalUrl(PRIVACY_POLICY_URL)
+                                        }
+                                        .padding(vertical = 4.dp)
+                                        .testTag("privacy_policy_link"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.privacy_policy),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                    Icon(
+                                        imageVector = AppIcons.CaretRight,
+                                        contentDescription = null,
+                                        tint = scheme.onSurfaceVariant,
+                                        modifier = Modifier.size(DueBookDimens.IconSmall)
+                                    )
                                 }
                             }
                         }

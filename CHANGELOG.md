@@ -2,6 +2,12 @@
 
 All notable changes to **DueBook** are documented in this file.
 
+## [2.1] — 2026-12-27 (`versionCode = 4`)
+
+### Added
+- **App & Updates** card in Profile & Settings showing the current app version, a manual **Check for Updates** button linking to GitHub Releases, and a **Privacy Policy** link.
+- Tag-triggered GitHub Actions workflow (`.github/workflows/release.yml`) and `release.ps1` script for automated testing, signed APK building, and GitHub Release publishing.
+
 ## [2.0] — 2026-12-27 (`versionCode = 3`)
 
 ### Added

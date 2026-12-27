@@ -19,6 +19,10 @@
     <string name="share_summary">Share summary</string>
     <string name="profile_and_settings">Profile &amp; Settings</string>
     <string name="sign_out">Disconnect</string>
+    <string name="app_and_updates">App &amp; Updates</string>
+    <string name="check_for_updates">Check for Updates</string>
+    <string name="check_for_updates_desc">Opens the official GitHub Releases page to view and download the latest version.</string>
+    <string name="privacy_policy">Privacy Policy</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
 </resources>
